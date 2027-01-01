@@ -1,0 +1,193 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
+import { AppComponent } from './app.component';
+import { ThemeService } from './core/services/theme.service';
+import { ToastService } from './core/services/toast.service';
+import { LayoutService } from './core/services/layout.service';
+import { AuthService } from './core/services/auth.service';
+import { SecondBrainStore } from './core/services/data-store.service';
+import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { addDays, hashToNotificationId, isOverdueDate, toIsoDate } from './core/utils/date.util';
+import { LoginComponent } from './features/auth/login/login.component';
+import { SignupComponent } from './features/auth/signup/signup.component';
+import { routes } from './app.routes';
+
+describe('Second Brain — Full Functional Test Suite', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [AppComponent, LoginComponent, SignupComponent],
+      providers: [provideRouter(routes)]
+    }).compileComponents();
+  });
+
+  function enableIsolatedStoreMode(): { auth: AuthService; store: SecondBrainStore } {
+    const auth = TestBed.inject(AuthService);
+    const store = TestBed.inject(SecondBrainStore);
+    // Simulate isolated in-memory local user mode for unit tests without writing to live Supabase
+    auth.localMode.set(true);
+    spyOn(auth, 'currentUserId').and.returnValue('test-user-id');
+    return { auth, store };
+  }
+
+  it('creates the root application component', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  it('ThemeService defaults to dark and persists light mode toggle', () => {
+    const theme = TestBed.inject(ThemeService);
+    expect(theme.theme()).toBe('dark');
+    theme.toggleTheme();
+    TestBed.flushEffects();
+    expect(theme.theme()).toBe('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(localStorage.getItem('sb_theme')).toBe('light');
+  });
+
+  it('ToastService adds and dismisses notifications', () => {
+    const toast = TestBed.inject(ToastService);
+    const id = toast.success('Saved', 'Deep test');
+    expect(toast.toasts().length).toBe(1);
+    toast.dismiss(id);
+    expect(toast.toasts().length).toBe(0);
+  });
+
+  it('LayoutService manages sidebar collapse and mutually exclusive overlays', () => {
+    const layout = TestBed.inject(LayoutService);
+    layout.toggleSidebar();
+    expect(layout.sidebarCollapsed()).toBeTrue();
+    layout.openSearch();
+    expect(layout.searchOpen()).toBeTrue();
+    layout.toggleQuickCapture();
+    expect(layout.searchOpen()).toBeFalse();
+    expect(layout.quickCaptureOpen()).toBeTrue();
+    layout.closeAllOverlays();
+    expect(layout.quickCaptureOpen()).toBeFalse();
+  });
+
+  it('authGuard strictly blocks unauthenticated users and refuses Local Device Mode when Supabase is configured', async () => {
+    const auth = TestBed.inject(AuthService);
+    const router = TestBed.inject(Router);
+    await auth.initialize();
+
+    expect(auth.isConfigured()).toBeTrue();
+    await auth.enterLocalMode();
+    expect(auth.localMode()).toBeFalse();
+    expect(auth.isAuthenticated()).toBeFalse();
+
+    const route = {} as ActivatedRouteSnapshot;
+    const state = { url: '/dashboard' } as RouterStateSnapshot;
+
+    const blocked = await TestBed.runInInjectionContext(() => authGuard(route, state));
+    expect(blocked instanceof UrlTree).toBeTrue();
+    expect(router.serializeUrl(blocked as UrlTree)).toContain('/auth/login');
+
+    const guestOk = await TestBed.runInInjectionContext(() => guestGuard(route, state));
+    expect(guestOk).toBeTrue();
+  });
+
+  it('LoginComponent and SignupComponent enforce form validation', () => {
+    const loginFix = TestBed.createComponent(LoginComponent);
+    loginFix.detectChanges();
+    loginFix.componentInstance.form.setValue({ email: 'bad', password: '123' });
+    expect(loginFix.componentInstance.form.invalid).toBeTrue();
+    loginFix.componentInstance.form.setValue({ email: 'me@example.com', password: 'secretPassword' });
+    expect(loginFix.componentInstance.form.valid).toBeTrue();
+
+    const signupFix = TestBed.createComponent(SignupComponent);
+    signupFix.detectChanges();
+    signupFix.componentInstance.form.setValue({
+      fullName: 'Dev',
+      email: 'me@example.com',
+      password: 'password123',
+      confirmPassword: 'wrong'
+    });
+    expect(signupFix.componentInstance.form.errors?.['passwordMismatch']).toBeTrue();
+    signupFix.componentInstance.form.patchValue({ confirmPassword: 'password123' });
+    expect(signupFix.componentInstance.form.valid).toBeTrue();
+  });
+
+  it('SecondBrainStore enforces Goal -> Sub-goal -> Task automatic progress and completion rollups', async () => {
+    const { store } = enableIsolatedStoreMode();
+
+    const goal = await store.createGoal({ area_id: null, title: 'Land Java Job', description: '', due_date: null, status: 'active' });
+    const sub = await store.createSubGoal({ goal_id: goal.id, title: 'Angular Prep', description: '', due_date: null, status: 'active' });
+    const { task: t1 } = await store.createTask({ sub_goal_id: sub.id, project_id: null, area_id: null, title: 'Signals', description: '', status: 'planned', priority: 'high', due_date: toIsoDate(), due_time: null });
+    const { task: t2 } = await store.createTask({ sub_goal_id: sub.id, project_id: null, area_id: null, title: 'Guards', description: '', status: 'planned', priority: 'medium', due_date: null, due_time: null });
+
+    expect(store.getSubGoalProgress(sub.id).pct).toBe(0);
+    await store.toggleTaskDone(t1.id);
+    expect(store.getSubGoalProgress(sub.id).pct).toBe(50);
+    expect(store.getGoalProgress(goal.id).pct).toBe(50);
+    expect(store.goals().find((g) => g.id === goal.id)?.status).toBe('active');
+
+    const rollup = await store.toggleTaskDone(t2.id);
+    expect(rollup.subGoalCompleted).toBeTrue();
+    expect(rollup.goalCompleted).toBeTrue();
+    expect(store.getGoalProgress(goal.id).pct).toBe(100);
+    expect(store.goals().find((g) => g.id === goal.id)?.status).toBe('completed');
+
+    await store.createTask({ sub_goal_id: sub.id, project_id: null, area_id: null, title: 'RxJS', description: '', status: 'planned', priority: 'low', due_date: null, due_time: null });
+    expect(store.getGoalProgress(goal.id).pct).toBe(67);
+    expect(store.goals().find((g) => g.id === goal.id)?.status).toBe('active');
+
+    await store.deleteGoal(goal.id);
+    expect(store.subGoals().length).toBe(0);
+    expect(store.tasks().length).toBe(0);
+  });
+
+  it('SecondBrainStore loads and deletes sample data without touching user records', async () => {
+    const { store } = enableIsolatedStoreMode();
+
+    await store.createArea({ name: 'Custom Area', description: 'Keep me', color: '#f97316', icon: 'layers' });
+    await store.loadSampleData();
+    expect(store.areas().length).toBe(8);
+    expect(store.hasSampleData()).toBeTrue();
+    expect(store.goals().length).toBe(1);
+    expect(store.notes().some((n) => Boolean(n.drawing_thumbnail))).toBeTrue();
+
+    await store.clearSampleData();
+    expect(store.hasSampleData()).toBeFalse();
+    expect(store.areas().length).toBe(1);
+    expect(store.areas()[0].name).toBe('Custom Area');
+  });
+
+  it('SecondBrainStore handles checklists, habits streaks, recurring reminders, jobs, and reviews', async () => {
+    const { store } = enableIsolatedStoreMode();
+
+    const { task } = await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Checklist Test', description: '', status: 'inbox', priority: 'high', due_date: toIsoDate(), due_time: null });
+    const chk = await store.addChecklistItem(task.id, 'Step 1');
+    await store.toggleChecklistItem(chk.id);
+    expect(store.checklistItems().find((c) => c.id === chk.id)?.is_completed).toBeTrue();
+
+    const habit = await store.createHabit({ area_id: null, title: 'Code Daily', description: '', reminder_time: '09:00', is_archived: false });
+    await store.toggleHabitLog(habit.id, toIsoDate());
+    await store.toggleHabitLog(habit.id, addDays(toIsoDate(), -1));
+    expect(store.getHabitStreak(habit.id)).toBe(2);
+    expect(store.todayHabitCompletionPct()).toBe(100);
+
+    const rem = await store.createReminder({ title: 'Daily standup', note: '', remind_at: new Date().toISOString(), repeat_rule: 'daily', status: 'pending', entity_type: 'standalone', entity_id: null });
+    await store.completeReminder(rem.id);
+    expect(store.reminders().filter((r) => r.status === 'pending').length).toBe(1);
+    expect(store.reminders().filter((r) => r.status === 'done').length).toBe(1);
+
+    const proj = await store.createProject({ area_id: null, title: 'API Project', description: '', status: 'in_progress', start_date: null, end_date: null, is_archived: false });
+    await store.updateTask(task.id, { project_id: proj.id, status: 'done' });
+    expect(store.getProjectProgress(proj.id).pct).toBe(100);
+
+    await store.createJobApplication({ company: 'TechCo', role: 'Full Stack Dev', location: 'Remote', applied_date: toIsoDate(), status: 'interview', job_url: '', notes: '', follow_up_date: null });
+    expect(store.applicationsThisWeekCount()).toBe(1);
+
+    await store.saveReview({ week_start: toIsoDate(), checklist: { inbox: true }, top_outcomes: ['Ship app'], notes: 'Solid week', applications_count: 1, replies_count: 1, interviews_count: 1 });
+    expect(store.reviews().length).toBe(1);
+  });
+
+  it('Date and notification utilities compute overdue and deterministic integer IDs', () => {
+    const yesterday = addDays(toIsoDate(), -1);
+    expect(isOverdueDate(yesterday, 'planned')).toBeTrue();
+    expect(isOverdueDate(yesterday, 'done')).toBeFalse();
+    expect(hashToNotificationId('abc-123')).toBe(hashToNotificationId('abc-123'));
+    expect(hashToNotificationId('abc-123')).toBeGreaterThanOrEqual(0);
+  });
+});

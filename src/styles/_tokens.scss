@@ -1,0 +1,129 @@
+// Second Brain Design System Tokens
+// Dark-first palette with a single orange accent (#F97316) and accessible light theme.
+
+:root {
+  // Typography
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  // Brand Accent (Orange)
+  --accent: #f97316;
+  --accent-hover: #fb923c;
+  --accent-active: #ea580c;
+  --accent-soft: rgba(249, 115, 22, 0.14);
+  --accent-soft-hover: rgba(249, 115, 22, 0.22);
+  --accent-border: rgba(249, 115, 22, 0.36);
+
+  // Semantic Status Colors
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.14);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --info: #3b82f6;
+  --info-soft: rgba(59, 130, 246, 0.14);
+
+  // Spacing Scale
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  // Radii
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  // Layout Dimensions
+  --sidebar-width: 256px;
+  --sidebar-collapsed-width: 74px;
+  --topbar-height: 60px;
+  --mobile-nav-height: 64px;
+  --content-max-width: 1280px;
+
+  // Motion
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-base: 220ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  // Z-Index Layers
+  --z-sticky: 20;
+  --z-sidebar: 30;
+  --z-dropdown: 45;
+  --z-modal: 60;
+  --z-toast: 80;
+}
+
+// Default: Dark Theme
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-canvas: #0b0d11;
+  --bg-surface: #11141b;
+  --bg-card: #161a23;
+  --bg-elevated: #1d222e;
+  --bg-subtle: #141821;
+  --bg-hover: rgba(255, 255, 255, 0.048);
+  --bg-active: rgba(249, 115, 22, 0.13);
+
+  --border-subtle: rgba(255, 255, 255, 0.075);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.22);
+
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --text-on-accent: #ffffff;
+  --accent-text: #fb923c;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.65);
+  --shadow-accent: 0 4px 16px rgba(249, 115, 22, 0.28);
+
+  --skeleton-base: #1b202b;
+  --skeleton-highlight: #252c3b;
+  --backdrop: rgba(5, 7, 10, 0.72);
+}
+
+// Light Theme
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-canvas: #f6f7f9;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f1f3f6;
+  --bg-hover: rgba(15, 23, 42, 0.045);
+  --bg-active: rgba(249, 115, 22, 0.1);
+
+  --border-subtle: #e5e7eb;
+  --border-default: #d1d5db;
+  --border-strong: #9ca3af;
+
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --text-on-accent: #ffffff;
+  --accent-text: #ea580c;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.14);
+  --shadow-accent: 0 4px 14px rgba(234, 88, 12, 0.22);
+
+  --skeleton-base: #e6e9ef;
+  --skeleton-highlight: #f3f5f8;
+  --backdrop: rgba(15, 23, 42, 0.45);
+}

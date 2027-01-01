@@ -1,0 +1,183 @@
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { AuthService } from '../../../core/services/auth.service';
+import { ThemeService } from '../../../core/services/theme.service';
+import { AppIconComponent } from '../../../shared/components/icon/icon.component';
+import { ToastContainerComponent } from '../../../shared/components/toast-container/toast-container.component';
+
+@Component({
+  selector: 'app-auth-shell',
+  standalone: true,
+  imports: [AppIconComponent, ToastContainerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="auth-page">
+      <div class="auth-page__topbar">
+        <div class="auth-page__brand">
+          <span class="auth-page__mark">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+              <circle cx="12" cy="12" r="3" fill="currentColor" />
+            </svg>
+          </span>
+          <span>Second Brain</span>
+        </div>
+
+        <button
+          type="button"
+          class="sb-btn sb-btn--ghost sb-btn--icon"
+          [attr.aria-label]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+          (click)="theme.toggleTheme()"
+        >
+          <app-icon [name]="theme.isDark() ? 'sun' : 'moon'" [size]="18" />
+        </button>
+      </div>
+
+      <div class="auth-page__center">
+        @if (!auth.isConfigured()) {
+          <div class="setup-banner sb-card" role="status">
+            <div class="setup-banner__head">
+              <app-icon name="alert-triangle" [size]="16" />
+              <strong>Supabase connection pending</strong>
+            </div>
+            <p>
+              Paste your Supabase Project URL and Publishable/Anon Key into
+              <code>src/environments/environment.development.ts</code> (and
+              <code>environment.ts</code>), then run <code>supabase/schema.sql</code> in the Supabase SQL Editor.
+            </p>
+          </div>
+        }
+
+        <div class="auth-card sb-card sb-card--padded">
+          <div class="auth-card__header">
+            <span class="sb-badge sb-badge--accent">
+              <app-icon name="shield" [size]="12" />
+              <span>Personal Command Center</span>
+            </span>
+            <h1>{{ title() }}</h1>
+            <p>{{ subtitle() }}</p>
+          </div>
+
+          <ng-content />
+        </div>
+      </div>
+
+      <app-toast-container />
+    </div>
+  `,
+  styles: [
+    `
+      .auth-page {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background-color: var(--bg-canvas);
+        padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) var(--space-4) var(--space-4);
+
+        &__topbar {
+          max-width: 1040px;
+          width: 100%;
+          margin: 0 auto;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+        }
+
+        &__brand {
+          display: flex;
+          align-items: center;
+          font-weight: 700;
+          font-size: 0.9375rem;
+          letter-spacing: -0.02em;
+        }
+
+        &__mark {
+          margin-right: var(--space-2);
+          width: 32px;
+          height: 32px;
+          border-radius: var(--radius-sm);
+          background-color: var(--accent-soft);
+          border: 1px solid var(--accent-border);
+          color: var(--accent);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        &__center {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: var(--space-4);
+          padding: var(--space-6) 0;
+        }
+      }
+
+      .setup-banner {
+        width: 100%;
+        max-width: 440px;
+        padding: var(--space-3) var(--space-4);
+        border-color: rgba(245, 158, 11, 0.35);
+        background-color: var(--warning-soft);
+
+        &__head {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 0.8125rem;
+          color: var(--warning);
+          margin-bottom: 4px;
+        }
+
+        p {
+          font-size: 0.78125rem;
+          color: var(--text-secondary);
+          line-height: 1.5;
+        }
+
+        code {
+          font-family: var(--font-mono);
+          font-size: 0.725rem;
+          color: var(--text-primary);
+        }
+      }
+
+      .auth-card {
+        width: 100%;
+        max-width: 440px;
+        padding: var(--space-6);
+        box-shadow: var(--shadow-md);
+
+        &__header {
+          margin-bottom: var(--space-5);
+
+          h1 {
+            margin-top: var(--space-3);
+            font-size: 1.375rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+          }
+
+          p {
+            margin-top: 4px;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+          }
+        }
+      }
+    `
+  ]
+})
+export class AuthShellComponent {
+  readonly auth = inject(AuthService);
+  readonly theme = inject(ThemeService);
+
+  readonly title = input.required<string>();
+  readonly subtitle = input.required<string>();
+}

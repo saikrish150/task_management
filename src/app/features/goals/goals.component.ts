@@ -1,0 +1,321 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { Goal, GoalStatus } from '../../core/models/domain.model';
+import { SecondBrainStore } from '../../core/services/data-store.service';
+import { ToastService } from '../../core/services/toast.service';
+import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
+import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { AppIconComponent } from '../../shared/components/icon/icon.component';
+
+@Component({
+  selector: 'app-goals',
+  standalone: true,
+  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, EmptyStateComponent, AppIconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-page-header
+      title="Goals"
+      subtitle="Outcome hierarchy: Goals → Sub-goals → Tasks with automatic completion progress."
+    >
+      <div actions class="sb-row-actions">
+        <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="openCreate()">
+          <app-icon name="plus" [size]="15" />
+          <span>New Goal</span>
+        </button>
+      </div>
+    </app-page-header>
+
+    <div class="sb-toolbar">
+      <div class="sb-tabs" role="tablist" aria-label="Filter goals">
+        @for (opt of filters; track opt.value) {
+          <button
+            type="button"
+            class="sb-tab"
+            [class.sb-tab--active]="statusFilter() === opt.value"
+            (click)="statusFilter.set(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        }
+      </div>
+
+      <select
+        class="sb-select sort-select"
+        aria-label="Sort goals"
+        [value]="sortBy()"
+        (change)="onSortChange($event)"
+      >
+        <option value="due_date">Sort: Due Date</option>
+        <option value="progress">Sort: Progress</option>
+        <option value="newest">Sort: Newest</option>
+      </select>
+    </div>
+
+    @if (filteredGoals().length === 0) {
+      <app-empty-state
+        icon="target"
+        title="No goals yet"
+        description="Break big outcomes like 'Get a Java Full Stack job' into sub-goals and tasks. Progress calculates automatically."
+        actionLabel="Create First Goal"
+        (action)="openCreate()"
+      />
+    } @else {
+      <div class="sb-grid-cards">
+        @for (goal of filteredGoals(); track goal.id) {
+          @let prog = store.getGoalProgress(goal.id);
+          @let areaName = getAreaName(goal.area_id);
+          <article class="goal-card sb-card sb-card--padded sb-card--interactive">
+            <div class="goal-card__head">
+              <span
+                class="sb-badge"
+                [class.sb-badge--success]="goal.status === 'completed'"
+                [class.sb-badge--accent]="goal.status === 'active'"
+                [class.sb-badge--neutral]="goal.status === 'archived'"
+              >
+                {{ goal.status }}
+              </span>
+              <div class="sb-row-actions">
+                <button
+                  type="button"
+                  class="sb-btn sb-btn--ghost sb-btn--icon"
+                  aria-label="Edit goal"
+                  (click)="openEdit(goal)"
+                >
+                  <app-icon name="edit" [size]="15" />
+                </button>
+                <button
+                  type="button"
+                  class="sb-btn sb-btn--ghost sb-btn--icon"
+                  aria-label="Delete goal"
+                  (click)="removeGoal(goal)"
+                >
+                  <app-icon name="trash" [size]="15" />
+                </button>
+              </div>
+            </div>
+
+            <a [routerLink]="['/goals', goal.id]" class="goal-card__body">
+              <h2>{{ goal.title }}</h2>
+              @if (goal.description) {
+                <p>{{ goal.description }}</p>
+              }
+            </a>
+
+            <div class="goal-card__progress">
+              <div class="goal-card__progress-row">
+                <span class="sb-muted tabular-nums">{{ prog.completed }} / {{ prog.total }} tasks done</span>
+                <strong class="tabular-nums">{{ prog.pct }}%</strong>
+              </div>
+              <div class="sb-progress">
+                <div
+                  class="sb-progress__fill"
+                  [class.sb-progress__fill--success]="prog.pct === 100 && prog.total > 0"
+                  [style.width.%]="prog.pct"
+                ></div>
+              </div>
+            </div>
+
+            <div class="goal-card__foot">
+              <span class="sb-muted tabular-nums">{{ prog.subGoalCount }} sub-goals</span>
+              @if (areaName) {
+                <span class="sb-badge sb-badge--neutral">{{ areaName }}</span>
+              }
+              @if (goal.due_date) {
+                <span class="sb-muted" [class.sb-overdue]="isOverdue(goal.due_date, goal.status)">
+                  Due {{ formatDate(goal.due_date) }}
+                </span>
+              }
+            </div>
+
+            <a [routerLink]="['/goals', goal.id]" class="sb-btn sb-btn--secondary sb-btn--sm goal-card__open">
+              <span>Manage Sub-goals &amp; Tasks</span>
+              <app-icon name="arrow-right" [size]="14" />
+            </a>
+          </article>
+        }
+      </div>
+    }
+
+    @if (modalOpen()) {
+      <div class="sb-modal-backdrop" (click)="closeModal()">
+        <div class="sb-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <div class="sb-modal__header">
+            <h2>{{ editingId() ? 'Edit Goal' : 'New Goal' }}</h2>
+            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="closeModal()">
+              <app-icon name="x" [size]="18" />
+            </button>
+          </div>
+
+          <form [formGroup]="form" (ngSubmit)="saveGoal()" class="sb-form-grid" novalidate>
+            <div class="sb-field sb-form-grid__full">
+              <label for="goal-title" class="sb-label">Goal title</label>
+              <input id="goal-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Get a Java Full Stack job" />
+              @if (form.controls.title.invalid && submitted()) {
+                <span class="sb-field-error">Title is required (min 2 characters).</span>
+              }
+            </div>
+
+            <div class="sb-field sb-form-grid__full">
+              <label for="goal-desc" class="sb-label">Description</label>
+              <textarea id="goal-desc" rows="3" formControlName="description" class="sb-textarea" placeholder="Why this goal matters and what success looks like"></textarea>
+            </div>
+
+            <div class="sb-field">
+              <label for="goal-area" class="sb-label">Area</label>
+              <select id="goal-area" formControlName="area_id" class="sb-select">
+                <option value="">No area</option>
+                @for (area of store.areas(); track area.id) {
+                  <option [value]="area.id">{{ area.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="sb-field">
+              <label for="goal-due" class="sb-label">Due date</label>
+              <input id="goal-due" type="date" formControlName="due_date" class="sb-input" />
+            </div>
+
+            <div class="sb-field sb-form-grid__full">
+              <label for="goal-status" class="sb-label">Status</label>
+              <select id="goal-status" formControlName="status" class="sb-select">
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+
+            <div class="sb-modal__actions sb-form-grid__full">
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="closeModal()">Cancel</button>
+              <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">
+                {{ editingId() ? 'Save Changes' : 'Create Goal' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  `,
+  styles: [
+    `
+      .sort-select { width: auto; min-width: 165px; }
+      .goal-card { display: flex; flex-direction: column; gap: var(--space-3); }
+      .goal-card__head, .goal-card__progress-row, .goal-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+      .goal-card__body { flex: 1; }
+      .goal-card__body h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: 4px; }
+      .goal-card__body p { font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.45; }
+      .goal-card__progress { display: flex; flex-direction: column; gap: 6px; }
+      .goal-card__open { width: 100%; margin-top: 2px; }
+    `
+  ]
+})
+export class GoalsComponent {
+  readonly store = inject(SecondBrainStore);
+  private readonly fb = inject(FormBuilder);
+  private readonly toast = inject(ToastService);
+
+  readonly filters: { value: 'all' | GoalStatus; label: string }[] = [
+    { value: 'active', label: 'Active' },
+    { value: 'completed', label: 'Completed' },
+    { value: 'archived', label: 'Archived' },
+    { value: 'all', label: 'All' }
+  ];
+
+  readonly statusFilter = signal<'all' | GoalStatus>('all');
+  readonly sortBy = signal<'due_date' | 'progress' | 'newest'>('due_date');
+  readonly modalOpen = signal(false);
+  readonly editingId = signal<string | null>(null);
+  readonly submitted = signal(false);
+
+  readonly form = this.fb.nonNullable.group({
+    title: ['', [Validators.required, Validators.minLength(2)]],
+    description: [''],
+    area_id: [''],
+    due_date: [''],
+    status: ['active' as GoalStatus]
+  });
+
+  readonly filteredGoals = computed(() => {
+    const filter = this.statusFilter();
+    const sort = this.sortBy();
+    let list = this.store.goals();
+    if (filter !== 'all') {
+      list = list.filter((g) => g.status === filter);
+    }
+    return [...list].sort((a, b) => {
+      if (sort === 'progress') {
+        return this.store.getGoalProgress(b.id).pct - this.store.getGoalProgress(a.id).pct;
+      }
+      if (sort === 'due_date') {
+        return (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31');
+      }
+      return b.created_at.localeCompare(a.created_at);
+    });
+  });
+
+  formatDate = formatShortDate;
+  isOverdue = isOverdueDate;
+
+  getAreaName(areaId: string | null): string {
+    return areaId ? this.store.areas().find((a) => a.id === areaId)?.name ?? '' : '';
+  }
+
+  onSortChange(event: Event): void {
+    this.sortBy.set((event.target as HTMLSelectElement).value as 'due_date' | 'progress' | 'newest');
+  }
+
+  openCreate(): void {
+    this.editingId.set(null);
+    this.submitted.set(false);
+    this.form.reset({ title: '', description: '', area_id: '', due_date: '', status: 'active' });
+    this.modalOpen.set(true);
+  }
+
+  openEdit(goal: Goal): void {
+    this.editingId.set(goal.id);
+    this.submitted.set(false);
+    this.form.reset({
+      title: goal.title,
+      description: goal.description,
+      area_id: goal.area_id ?? '',
+      due_date: goal.due_date ?? '',
+      status: goal.status
+    });
+    this.modalOpen.set(true);
+  }
+
+  closeModal(): void {
+    this.modalOpen.set(false);
+  }
+
+  async saveGoal(): Promise<void> {
+    this.submitted.set(true);
+    if (this.form.invalid) {
+      return;
+    }
+    const raw = this.form.getRawValue();
+    const payload = {
+      title: raw.title.trim(),
+      description: raw.description.trim(),
+      area_id: raw.area_id || null,
+      due_date: raw.due_date || null,
+      status: raw.status
+    };
+
+    const id = this.editingId();
+    if (id) {
+      await this.store.updateGoal(id, payload);
+      this.toast.success('Goal updated', payload.title);
+    } else {
+      await this.store.createGoal(payload);
+      this.toast.success('Goal created', 'Add sub-goals and tasks to track auto progress.');
+    }
+    this.closeModal();
+  }
+
+  async removeGoal(goal: Goal): Promise<void> {
+    await this.store.deleteGoal(goal.id);
+    this.toast.info('Goal deleted', goal.title);
+  }
+}

@@ -1,0 +1,146 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { Area } from '../../core/models/domain.model';
+import { SecondBrainStore } from '../../core/services/data-store.service';
+import { ToastService } from '../../core/services/toast.service';
+import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { AppIconComponent } from '../../shared/components/icon/icon.component';
+
+@Component({
+  selector: 'app-areas',
+  standalone: true,
+  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, EmptyStateComponent, AppIconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-page-header title="Areas" subtitle="Ongoing domains of life & career linking goals, projects, tasks, and notes.">
+      <button actions type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="openCreate()">
+        <app-icon name="plus" [size]="15" />
+        <span>New Area</span>
+      </button>
+    </app-page-header>
+
+    @if (store.areas().length === 0) {
+      <app-empty-state
+        icon="layers"
+        title="No areas defined"
+        description="Create life areas like Business, Health & Fitness, Investing, Learning, Personal, Trading, and Travel — or load sample data on the Dashboard."
+        actionLabel="Create Area"
+        (action)="openCreate()"
+      />
+    } @else {
+      <div class="sb-grid-cards">
+        @for (area of store.areas(); track area.id) {
+          <article class="sb-card sb-card--padded sb-card--interactive area-card">
+            <div class="area-card__head">
+              <span class="area-dot" [style.background]="area.color"></span>
+              <a [routerLink]="['/areas', area.id]" class="area-card__title"><strong>{{ area.name }}</strong></a>
+              <div class="sb-row-actions">
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="openEdit(area)"><app-icon name="edit" [size]="14" /></button>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="store.deleteArea(area.id)"><app-icon name="trash" [size]="14" /></button>
+              </div>
+            </div>
+            <p class="sb-muted">{{ area.description || 'No description yet.' }}</p>
+            <div class="area-card__stats">
+              <span class="sb-badge sb-badge--neutral">{{ countGoals(area.id) }} goals</span>
+              <span class="sb-badge sb-badge--neutral">{{ countProjects(area.id) }} projects</span>
+              <span class="sb-badge sb-badge--neutral">{{ countTasks(area.id) }} tasks</span>
+              <span class="sb-badge sb-badge--neutral">{{ countNotes(area.id) }} notes</span>
+            </div>
+            <a [routerLink]="['/areas', area.id]" class="sb-btn sb-btn--secondary sb-btn--sm">Open Area</a>
+          </article>
+        }
+      </div>
+    }
+
+    @if (modalOpen()) {
+      <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
+        <div class="sb-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <div class="sb-modal__header">
+            <h2>{{ editingId() ? 'Edit Area' : 'New Area' }}</h2>
+            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
+          </div>
+          <form [formGroup]="form" (ngSubmit)="save()" class="sb-form-grid" novalidate>
+            <div class="sb-field sb-form-grid__full">
+              <label for="area-name" class="sb-label">Name</label>
+              <input id="area-name" type="text" formControlName="name" class="sb-input" placeholder="e.g. Learning" />
+              @if (form.controls.name.invalid && submitted()) { <span class="sb-field-error">Area name is required.</span> }
+            </div>
+            <div class="sb-field sb-form-grid__full">
+              <label for="area-desc" class="sb-label">Description</label>
+              <textarea id="area-desc" rows="2" formControlName="description" class="sb-textarea"></textarea>
+            </div>
+            <div class="sb-field sb-form-grid__full">
+              <label for="area-color" class="sb-label">Color</label>
+              <input id="area-color" type="color" formControlName="color" class="sb-input color-input" />
+            </div>
+            <div class="sb-modal__actions sb-form-grid__full">
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
+              <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Area</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  `,
+  styles: [
+    `
+      .area-card { display: flex; flex-direction: column; gap: var(--space-3); }
+      .area-card__head { display: flex; align-items: center; gap: var(--space-2); }
+      .area-card__title { flex: 1; font-size: 1rem; }
+      .area-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
+      .area-card__stats { display: flex; gap: 6px; flex-wrap: wrap; }
+      .color-input { height: 42px; padding: 4px; }
+    `
+  ]
+})
+export class AreasComponent {
+  readonly store = inject(SecondBrainStore);
+  private readonly fb = inject(FormBuilder);
+  private readonly toast = inject(ToastService);
+
+  readonly modalOpen = signal(false);
+  readonly editingId = signal<string | null>(null);
+  readonly submitted = signal(false);
+
+  readonly form = this.fb.nonNullable.group({
+    name: ['', [Validators.required, Validators.minLength(2)]],
+    description: [''],
+    color: ['#f97316']
+  });
+
+  countGoals(id: string) { return this.store.goals().filter((g) => g.area_id === id).length; }
+  countProjects(id: string) { return this.store.projects().filter((p) => p.area_id === id).length; }
+  countTasks(id: string) { return this.store.tasks().filter((t) => t.area_id === id).length; }
+  countNotes(id: string) { return this.store.notes().filter((n) => n.area_id === id).length; }
+
+  openCreate(): void {
+    this.editingId.set(null);
+    this.submitted.set(false);
+    this.form.reset({ name: '', description: '', color: '#f97316' });
+    this.modalOpen.set(true);
+  }
+
+  openEdit(a: Area): void {
+    this.editingId.set(a.id);
+    this.submitted.set(false);
+    this.form.reset({ name: a.name, description: a.description, color: a.color });
+    this.modalOpen.set(true);
+  }
+
+  async save(): Promise<void> {
+    this.submitted.set(true);
+    if (this.form.invalid) return;
+    const raw = this.form.getRawValue();
+    const id = this.editingId();
+    if (id) {
+      await this.store.updateArea(id, { name: raw.name.trim(), description: raw.description.trim(), color: raw.color });
+      this.toast.success('Area updated', raw.name.trim());
+    } else {
+      await this.store.createArea({ name: raw.name.trim(), description: raw.description.trim(), color: raw.color, icon: 'layers' });
+      this.toast.success('Area created', raw.name.trim());
+    }
+    this.modalOpen.set(false);
+  }
+}

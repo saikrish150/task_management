@@ -1,0 +1,251 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { JobApplication, JobStatus } from '../../core/models/domain.model';
+import { SecondBrainStore } from '../../core/services/data-store.service';
+import { ToastService } from '../../core/services/toast.service';
+import { formatShortDate, isOverdueDate, toIsoDate } from '../../core/utils/date.util';
+import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { AppIconComponent } from '../../shared/components/icon/icon.component';
+
+@Component({
+  selector: 'app-jobs',
+  standalone: true,
+  imports: [ReactiveFormsModule, PageHeaderComponent, EmptyStateComponent, AppIconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <app-page-header title="Job Search Tracker" subtitle="Track applications, replies, interviews, and scheduled follow-up reminders.">
+      <button actions type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="openCreate()">
+        <app-icon name="plus" [size]="15" />
+        <span>Add Application</span>
+      </button>
+    </app-page-header>
+
+    <section class="job-stats">
+      <div class="sb-card sb-card--padded"><span class="sb-muted">This Week</span><strong class="tabular-nums">{{ store.applicationsThisWeekCount() }}</strong></div>
+      <div class="sb-card sb-card--padded"><span class="sb-muted">Total Applied</span><strong class="tabular-nums">{{ store.jobApplications().length }}</strong></div>
+      <div class="sb-card sb-card--padded"><span class="sb-muted">Interviews</span><strong class="tabular-nums">{{ interviewCount() }}</strong></div>
+      <div class="sb-card sb-card--padded"><span class="sb-muted">Offers</span><strong class="tabular-nums">{{ offerCount() }}</strong></div>
+    </section>
+
+    <div class="sb-toolbar">
+      <div class="sb-tabs">
+        @for (st of statusFilters; track st.id) {
+          <button type="button" class="sb-tab" [class.sb-tab--active]="statusFilter() === st.id" (click)="statusFilter.set(st.id)">{{ st.label }}</button>
+        }
+      </div>
+    </div>
+
+    @if (filteredApps().length === 0) {
+      <app-empty-state
+        icon="briefcase"
+        title="No applications tracked"
+        description="Log every Java/Angular role you apply to and automatically schedule a follow-up reminder."
+        actionLabel="Log Application"
+        (action)="openCreate()"
+      />
+    } @else {
+      <div class="sb-stack">
+        @for (app of filteredApps(); track app.id) {
+          <article class="sb-card job-row" [class.job-row--followup]="isFollowUpSoon(app.follow_up_date, app.status)">
+            <div class="job-row__main">
+              <div class="job-row__head">
+                <strong>{{ app.company }}</strong>
+                <span class="sb-muted">— {{ app.role }}</span>
+                <span class="sb-badge" [class.sb-badge--success]="app.status === 'offer'" [class.sb-badge--accent]="app.status === 'interview'" [class.sb-badge--danger]="app.status === 'rejected'" [class.sb-badge--neutral]="app.status === 'applied'">
+                  {{ app.status }}
+                </span>
+              </div>
+              <div class="job-row__meta">
+                @if (app.location) { <span class="sb-muted">{{ app.location }}</span> }
+                <span class="sb-muted">Applied {{ formatDate(app.applied_date) }}</span>
+                @if (app.follow_up_date) {
+                  <span class="sb-badge" [class.sb-badge--warning]="isFollowUpSoon(app.follow_up_date, app.status)" [class.sb-badge--neutral]="!isFollowUpSoon(app.follow_up_date, app.status)">
+                    Follow-up: {{ formatDate(app.follow_up_date) }}
+                  </span>
+                }
+                @if (app.job_url) {
+                  <a [href]="app.job_url" target="_blank" rel="noopener noreferrer" class="sb-section-link">Posting <app-icon name="external-link" [size]="12" /></a>
+                }
+              </div>
+              @if (app.notes) { <p class="sb-muted">{{ app.notes }}</p> }
+            </div>
+            <div class="sb-row-actions">
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="openEdit(app)"><app-icon name="edit" [size]="15" /></button>
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="store.deleteJobApplication(app.id)"><app-icon name="trash" [size]="15" /></button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+
+    @if (modalOpen()) {
+      <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
+        <div class="sb-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <div class="sb-modal__header">
+            <h2>{{ editingId() ? 'Edit Application' : 'New Application' }}</h2>
+            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
+          </div>
+          <form [formGroup]="form" (ngSubmit)="save()" class="sb-form-grid" novalidate>
+            <div class="sb-field">
+              <label for="job-company" class="sb-label">Company</label>
+              <input id="job-company" type="text" formControlName="company" class="sb-input" />
+              @if (form.controls.company.invalid && submitted()) { <span class="sb-field-error">Required.</span> }
+            </div>
+            <div class="sb-field">
+              <label for="job-role" class="sb-label">Role</label>
+              <input id="job-role" type="text" formControlName="role" class="sb-input" />
+              @if (form.controls.role.invalid && submitted()) { <span class="sb-field-error">Required.</span> }
+            </div>
+            <div class="sb-field">
+              <label for="job-loc" class="sb-label">Location</label>
+              <input id="job-loc" type="text" formControlName="location" class="sb-input" placeholder="Remote / Hybrid" />
+            </div>
+            <div class="sb-field">
+              <label for="job-status" class="sb-label">Status</label>
+              <select id="job-status" formControlName="status" class="sb-select">
+                <option value="applied">Applied</option>
+                <option value="interview">Interview</option>
+                <option value="offer">Offer</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+            <div class="sb-field">
+              <label for="job-date" class="sb-label">Date applied</label>
+              <input id="job-date" type="date" formControlName="applied_date" class="sb-input" />
+            </div>
+            <div class="sb-field">
+              <label for="job-follow" class="sb-label">Follow-up date</label>
+              <input id="job-follow" type="date" formControlName="follow_up_date" class="sb-input" />
+            </div>
+            <div class="sb-field sb-form-grid__full">
+              <label for="job-url" class="sb-label">Job posting URL</label>
+              <input id="job-url" type="url" formControlName="job_url" class="sb-input" placeholder="https://..." />
+            </div>
+            <div class="sb-field sb-form-grid__full">
+              <label for="job-notes" class="sb-label">Notes</label>
+              <textarea id="job-notes" rows="2" formControlName="notes" class="sb-textarea"></textarea>
+            </div>
+            <div class="sb-modal__actions sb-form-grid__full">
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
+              <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Application</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+  `,
+  styles: [
+    `
+      .job-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+      @media (max-width: 760px) { .job-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .job-stats strong { display: block; font-size: 1.55rem; margin-top: 4px; }
+      .job-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); flex-wrap: wrap; }
+      .job-row--followup { border-color: rgba(245, 158, 11, 0.45); }
+      .job-row__main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 6px; }
+      .job-row__head, .job-row__meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    `
+  ]
+})
+export class JobsComponent {
+  readonly store = inject(SecondBrainStore);
+  private readonly fb = inject(FormBuilder);
+  private readonly toast = inject(ToastService);
+
+  readonly statusFilters: { id: 'all' | JobStatus; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'applied', label: 'Applied' },
+    { id: 'interview', label: 'Interview' },
+    { id: 'offer', label: 'Offer' },
+    { id: 'rejected', label: 'Rejected' }
+  ];
+
+  readonly statusFilter = signal<'all' | JobStatus>('all');
+  readonly modalOpen = signal(false);
+  readonly editingId = signal<string | null>(null);
+  readonly submitted = signal(false);
+
+  readonly filteredApps = computed(() => {
+    const f = this.statusFilter();
+    return f === 'all' ? this.store.jobApplications() : this.store.jobApplications().filter((a) => a.status === f);
+  });
+  readonly interviewCount = computed(() => this.store.jobApplications().filter((a) => a.status === 'interview').length);
+  readonly offerCount = computed(() => this.store.jobApplications().filter((a) => a.status === 'offer').length);
+
+  readonly form = this.fb.nonNullable.group({
+    company: ['', Validators.required],
+    role: ['', Validators.required],
+    location: [''],
+    status: ['applied' as JobStatus],
+    applied_date: [toIsoDate(), Validators.required],
+    follow_up_date: [''],
+    job_url: [''],
+    notes: ['']
+  });
+
+  formatDate = formatShortDate;
+
+  isFollowUpSoon(date: string | null, status: JobStatus): boolean {
+    if (!date || status === 'rejected' || status === 'offer') return false;
+    return isOverdueDate(date) || date <= toIsoDate(new Date(Date.now() + 2 * 86400000));
+  }
+
+  openCreate(): void {
+    this.editingId.set(null);
+    this.submitted.set(false);
+    this.form.reset({ company: '', role: '', location: '', status: 'applied', applied_date: toIsoDate(), follow_up_date: '', job_url: '', notes: '' });
+    this.modalOpen.set(true);
+  }
+
+  openEdit(app: JobApplication): void {
+    this.editingId.set(app.id);
+    this.submitted.set(false);
+    this.form.reset({
+      company: app.company,
+      role: app.role,
+      location: app.location,
+      status: app.status,
+      applied_date: app.applied_date,
+      follow_up_date: app.follow_up_date ?? '',
+      job_url: app.job_url,
+      notes: app.notes
+    });
+    this.modalOpen.set(true);
+  }
+
+  async save(): Promise<void> {
+    this.submitted.set(true);
+    if (this.form.invalid) return;
+    const raw = this.form.getRawValue();
+    const payload = {
+      company: raw.company.trim(),
+      role: raw.role.trim(),
+      location: raw.location.trim(),
+      status: raw.status,
+      applied_date: raw.applied_date,
+      follow_up_date: raw.follow_up_date || null,
+      job_url: raw.job_url.trim(),
+      notes: raw.notes.trim()
+    };
+    const id = this.editingId();
+    if (id) {
+      await this.store.updateJobApplication(id, payload);
+      this.toast.success('Application updated', payload.company);
+    } else {
+      const created = await this.store.createJobApplication(payload);
+      if (payload.follow_up_date) {
+        await this.store.createReminder({
+          title: `Follow up: ${payload.company} (${payload.role})`,
+          note: 'Job application follow-up reminder.',
+          remind_at: new Date(`${payload.follow_up_date}T09:30:00`).toISOString(),
+          repeat_rule: 'none',
+          status: 'pending',
+          entity_type: 'job_application',
+          entity_id: created.id
+        });
+      }
+      this.toast.success('Application added', payload.company);
+    }
+    this.modalOpen.set(false);
+  }
+}
