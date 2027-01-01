@@ -3,19 +3,24 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Habit } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
+import { LayoutService } from '../../core/services/layout.service';
 import { ToastService } from '../../core/services/toast.service';
 import { getLastNDates, toIsoDate } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
+import { NativeHabitsComponent } from './native-habits.component';
 
 @Component({
   selector: 'app-habits',
   standalone: true,
-  imports: [ReactiveFormsModule, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent],
+  imports: [ReactiveFormsModule, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent, NativeHabitsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (layout.isNativeApp()) {
+      <app-native-habits />
+    } @else {
     <app-page-header title="Habits" subtitle="Build momentum with daily check-ins, 7-day grids, and streak tracking.">
       <button actions type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="openCreate()">
         <app-icon name="plus" [size]="15" />
@@ -136,6 +141,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
         </div>
       </div>
     }
+    }
   `,
   styles: [
     `
@@ -159,6 +165,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
 })
 export class HabitsComponent {
   readonly store = inject(SecondBrainStore);
+  readonly layout = inject(LayoutService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);

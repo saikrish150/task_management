@@ -8,27 +8,27 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  // Gold Brand Palette (Flat, muted — zero glow)
-  --gold-metallic: #d4af37;
+  // Gold Brand Palette (Flat, luxury muted champagne gold — zero glow)
+  --gold-metallic: #d6b87a;
   --gold-champagne: #c9a86a;
-  --gold-champagne-hover: #d8bb80;
+  --gold-champagne-hover: #dfca96;
   --gold-champagne-active: #b69454;
-  --gold-bright: #f5d67b;
-  --gold-deep: #b8860b;
+  --gold-bright: #e6cc8c;
+  --gold-deep: #9c7e42;
 
   // Accent aliases (keeps all existing components harmonized seamlessly)
   --accent: #c9a86a;
-  --accent-hover: #d8bb80;
+  --accent-hover: #dfca96;
   --accent-active: #b69454;
-  --accent-soft: rgba(212, 175, 55, 0.12);
-  --accent-soft-hover: rgba(212, 175, 55, 0.18);
-  --accent-border: rgba(212, 175, 55, 0.28);
+  --accent-soft: rgba(214, 184, 122, 0.12);
+  --accent-soft-hover: rgba(214, 184, 122, 0.18);
+  --accent-border: rgba(214, 184, 122, 0.30);
 
-  // Red Secondary Accent (sparingly for overdue, high priority, danger, notification dot, streak flame)
-  --red: #e11d2e;
-  --red-crimson: #c1121f;
-  --danger: #e11d2e;
-  --danger-soft: rgba(225, 29, 46, 0.13);
+  // Red Secondary Accent (sparingly for overdue, high priority, danger, notification dot)
+  --red: #e5484d;
+  --red-crimson: #c62828;
+  --danger: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.14);
 
   // Semantic Status Tokens mapped to Gold / Black / Red language
   --success: #c9a86a;
@@ -83,25 +83,25 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg-canvas: #050505;
-  --bg-surface: #0a0a0a;
-  --bg-card: #111111;
-  --bg-elevated: #181818;
-  --bg-subtle: #0d0d0d;
-  --bg-hover: #181818;
-  --bg-active: rgba(212, 175, 55, 0.12);
-  --bg-glass: rgba(12, 12, 12, 0.88);
+  --bg-canvas: #09090b;
+  --bg-surface: #0e0e10;
+  --bg-card: #131210;
+  --bg-elevated: #1b1916;
+  --bg-subtle: #11100e;
+  --bg-hover: #1b1916;
+  --bg-active: rgba(214, 184, 122, 0.12);
+  --bg-glass: rgba(16, 15, 13, 0.94);
 
-  --border-subtle: rgba(212, 175, 55, 0.14);
-  --border-default: rgba(212, 175, 55, 0.22);
-  --border-strong: rgba(212, 175, 55, 0.42);
-  --border-hairline: rgba(245, 240, 225, 0.08);
+  --border-subtle: rgba(214, 184, 122, 0.15);
+  --border-default: rgba(214, 184, 122, 0.24);
+  --border-strong: rgba(214, 184, 122, 0.45);
+  --border-hairline: rgba(247, 243, 233, 0.08);
 
-  --text-primary: #fffdf7;
-  --text-secondary: #d4cfc3;
-  --text-muted: #9e978b;
-  --text-on-accent: #0a0a0a;
-  --accent-text: #e8c75c;
+  --text-primary: #faf6ed;
+  --text-secondary: #d4cdc0;
+  --text-muted: #9c9588;
+  --text-on-accent: #0b0a08;
+  --accent-text: #dfbe78;
 
   // Flat aesthetic: borders on cards, subtle shadows only on floating overlays
   --shadow-sm: none;

@@ -407,7 +407,10 @@
 // Shared CRUD UI utilities (glass modals, tabs, round animated checkboxes, priority dots)
 .sb-modal-backdrop {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: var(--z-modal);
   background: var(--backdrop);
   backdrop-filter: blur(8px);
@@ -450,10 +453,13 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--space-2);
     margin-top: var(--space-5);
     padding-top: var(--space-4);
     border-top: 1px solid var(--border-subtle);
+
+    > * + * {
+      margin-left: 8px;
+    }
   }
 }
 
@@ -474,12 +480,15 @@
 .sb-tabs {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
   padding: 3px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   flex-wrap: wrap;
+
+  > * + * {
+    margin-left: 3px;
+  }
 }
 
 .sb-tab {
@@ -505,9 +514,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
   flex-wrap: wrap;
-  margin-bottom: var(--space-4);
+  margin-bottom: 8px;
+
+  > * {
+    margin-right: 8px;
+    margin-bottom: 8px;
+  }
 }
 
 // Round animated champagne-gold checkbox
@@ -592,7 +605,10 @@
 .sb-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+
+  > * + * {
+    margin-top: var(--space-3);
+  }
 }
 
 .sb-row-actions {
@@ -706,3 +722,151 @@
 @media (max-width: 560px) {
   .stats-grid, .focus-grid, .notes-row { grid-template-columns: 1fr; }
 }
+
+// =========================================================================
+// Luxury Minimal Reference Design Primitives (Today / Goals / Habits)
+// WebView 83 safe (explicit margins, zero broken flex gaps)
+// =========================================================================
+.m-page { display: flex; flex-direction: column; min-width: 0; }
+.m-page > * + * { margin-top: 18px; }
+
+.m-head { display: flex; align-items: center; justify-content: space-between; }
+.m-head__left { display: flex; align-items: center; min-width: 0; }
+.m-head h1 { font-size: 1.85rem; font-weight: 600; letter-spacing: -0.03em; color: var(--text-primary); line-height: 1.1; }
+.m-head__date { font-size: 0.85rem; font-weight: 500; color: var(--accent-text); white-space: nowrap; }
+.m-head__right { display: flex; align-items: center; }
+.m-head__right > * + * { margin-left: 8px; }
+
+.m-pill-gold {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 11px;
+  border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+  color: var(--accent-text); background: var(--accent-soft); border: 1px solid var(--accent-border);
+  white-space: nowrap;
+}
+.m-pill-btn {
+  display: inline-flex; align-items: center; height: 30px; padding: 0 12px;
+  border-radius: 999px; font-size: 0.78rem; font-weight: 500;
+  color: var(--accent-text); background: var(--bg-elevated); border: 1px solid var(--accent-border);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+.m-pill-btn app-icon { margin-left: 4px; }
+.m-pill-btn:hover { border-color: var(--gold-metallic); background: var(--bg-active); }
+
+.m-sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.m-sec-head h2 { font-size: 1.02rem; font-weight: 600; letter-spacing: -0.015em; color: var(--text-primary); }
+.m-sec-link { display: inline-flex; align-items: center; font-size: 0.8rem; font-weight: 500; color: var(--accent-text); white-space: nowrap; }
+.m-sec-link app-icon { margin-left: 2px; }
+.m-sec-muted { font-size: 0.78rem; font-weight: 500; color: var(--accent-text); }
+
+// Unified list card with hairline horizontal dividers
+.m-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 18px; padding: 16px; }
+.m-list-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 18px; overflow: hidden; }
+.m-list-label { font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); padding: 14px 16px 6px; }
+.m-row { display: flex; align-items: center; padding: 13px 16px; border-bottom: 1px solid var(--border-hairline); transition: background-color var(--transition-fast); }
+.m-row:last-child { border-bottom: none; }
+.m-row:hover { background: rgba(214, 184, 122, 0.04); }
+.m-row__body { flex: 1; min-width: 0; margin: 0 12px; display: flex; flex-direction: column; text-align: left; }
+.m-row__title { font-size: 0.88rem; font-weight: 500; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-row__sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-row__right { display: flex; align-items: center; flex-shrink: 0; }
+.m-row__date { display: flex; flex-direction: column; align-items: flex-end; font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; }
+.m-row__date strong { font-size: 0.68rem; color: var(--red); font-weight: 600; margin-bottom: 1px; }
+.m-row__dot { width: 7px; height: 7px; border-radius: 50%; margin-left: 8px; }
+.m-row__dot--gold { background: var(--gold-metallic); }
+.m-row__dot--red { background: var(--red); }
+.m-row__dot--muted { background: var(--text-muted); opacity: 0.55; }
+
+.m-icon-tile {
+  width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  color: var(--accent-text); display: inline-flex; align-items: center; justify-content: center;
+}
+.m-icon-circle {
+  width: 38px; height: 38px; border-radius: 999px; flex-shrink: 0;
+  background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+  color: var(--accent-text); display: inline-flex; align-items: center; justify-content: center;
+}
+
+// Progress bar with clean champagne-gold tip knob
+.m-pbar { position: relative; width: 100%; height: 4px; border-radius: 999px; background: var(--bg-elevated); }
+.m-pbar__fill { position: relative; height: 100%; border-radius: 999px; background: var(--gold-champagne); transition: width 360ms var(--ease-out); }
+.m-pbar__knob { position: absolute; right: -4px; top: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--gold-bright); border: 1.5px solid var(--bg-card); }
+
+// Today Hero Focus Card
+.focus-hero { padding: 18px; background: var(--bg-card); border: 1px solid var(--border-default); border-radius: 18px; }
+.focus-hero__top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.focus-hero__kicker { font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent-text); }
+.focus-hero__icon { color: var(--gold-champagne); opacity: 0.85; }
+.focus-hero__headline { font-size: 1.25rem; font-weight: 500; line-height: 1.32; color: var(--text-primary); letter-spacing: -0.015em; margin-bottom: 14px; }
+.focus-hero__foot { display: flex; align-items: center; justify-content: space-between; }
+.focus-hero__meta { display: inline-flex; align-items: center; font-size: 0.78rem; color: var(--text-muted); }
+.focus-hero__meta app-icon { margin-right: 6px; color: var(--accent-text); }
+
+// 3-up compact KPI tiles (keeps exact 3-column horizontal look on 390px phone!)
+.m-stats-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-gap: 10px; gap: 10px; }
+.m-stat { display: flex; flex-direction: column; padding: 13px 11px; border-radius: 16px; background: var(--bg-card); border: 1px solid var(--border-subtle); min-width: 0; }
+.m-stat__icon { color: var(--accent-text); margin-bottom: 10px; }
+.m-stat__val { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.03em; color: var(--text-primary); line-height: 1.05; white-space: nowrap; }
+.m-stat__lbl { font-size: 0.69rem; color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-stat__sub { font-size: 0.68rem; font-weight: 500; color: var(--accent-text); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+// Weekly Activity capsule bar chart
+.m-bars-card { padding: 14px 16px 12px; border-radius: 18px; background: var(--bg-card); border: 1px solid var(--border-subtle); }
+.m-bars-meta { display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; color: var(--text-muted); margin-bottom: 12px; }
+.m-bars-legend { display: inline-flex; align-items: center; color: var(--text-secondary); }
+.m-bars-legend i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold-champagne); margin-right: 6px; display: inline-block; }
+.m-bars { display: grid; grid-template-columns: repeat(7, 1fr); grid-gap: 10px; gap: 10px; height: 76px; align-items: end; }
+.m-bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.m-bar-pill { width: 13px; border-radius: 5px 5px 3px 3px; background: #262420; transition: height 360ms var(--ease-out); }
+.m-bar-pill--active { background: var(--gold-champagne); }
+.m-bar-pill--today { background: var(--gold-bright); }
+.m-bar-pill--overdue { background: var(--red); }
+.m-bar-lbl { font-size: 0.65rem; color: var(--text-muted); margin-top: 8px; }
+.m-bar-lbl--today { color: var(--accent-text); font-weight: 600; }
+
+// Habits 7-day circular checks
+.h-streak-inline { display: inline-flex; align-items: center; margin-left: 12px; font-size: 0.74rem; color: var(--text-muted); line-height: 1.1; }
+.h-streak-inline app-icon { color: var(--gold-champagne); margin-right: 3px; }
+.h-streak-inline strong { font-size: 0.95rem; font-weight: 600; color: var(--accent-text); margin-right: 4px; }
+.h-streak-pill { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 11px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--accent-border); flex-shrink: 0; }
+.h-streak-pill__top { display: inline-flex; align-items: center; font-size: 0.85rem; font-weight: 700; color: var(--accent-text); line-height: 1; }
+.h-streak-pill__top app-icon { margin-right: 3px; }
+.h-streak-pill small { font-size: 0.62rem; color: var(--text-muted); margin-top: 2px; }
+.h-days-row { display: grid; grid-template-columns: repeat(7, 1fr); grid-gap: 6px; gap: 6px; margin-top: 16px; }
+.h-day-item { display: flex; flex-direction: column; align-items: center; }
+.h-day-dot { width: 32px; height: 32px; border-radius: 999px; border: 1.2px solid var(--border-default); background: transparent; color: #0b0a08; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 600; }
+.h-day-dot--done { background: var(--gold-bright); border-color: var(--gold-bright); }
+.h-day-dot--today { border-color: var(--gold-metallic); color: var(--accent-text); }
+.h-day-dot--done.h-day-dot--today { color: #0b0a08; }
+.h-day-num { font-size: 0.65rem; color: var(--text-muted); margin-top: 5px; }
+
+// Champagne-gold iOS toggle switch (Reminders section)
+.m-switch { position: relative; width: 42px; height: 24px; border-radius: 999px; background: #2d2a26; border: 1px solid var(--border-hairline); flex-shrink: 0; transition: background-color var(--transition-fast); }
+.m-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #faf6ed; transition: transform var(--transition-fast); }
+.m-switch--on { background: var(--gold-champagne); border-color: var(--gold-champagne); }
+.m-switch--on::after { transform: translateX(18px); }
+
+// Notes 2-col preview cards (Habits footer)
+.m-notes-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 10px; gap: 10px; }
+.m-note-tile { display: flex; flex-direction: column; padding: 13px; border-radius: 15px; background: var(--bg-card); border: 1px solid var(--border-subtle); min-width: 0; }
+.m-note-tile__tag { display: inline-flex; align-items: center; font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 6px; }
+.m-note-tile__tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-champagne); margin-right: 5px; display: inline-block; }
+.m-note-tile strong { font-size: 0.82rem; font-weight: 500; color: var(--text-primary); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.m-note-tile small { font-size: 0.68rem; color: var(--text-muted); margin-top: 8px; }
+
+// Desktop expansion (minmax(0, ...) prevents long task titles from causing horizontal overflow)
+.m-desktop-cols { display: grid; grid-template-columns: minmax(0, 1fr); grid-gap: 18px; gap: 18px; }
+.m-desktop-cols > * { min-width: 0; }
+@media (min-width: 1024px) {
+  .m-desktop-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+}
+
+// Notification popover (keeps app-shell CSS well under 4 kB)
+.notif-list { display: flex; flex-direction: column; > * + * { margin-top: 8px; } }
+.notif-item { display: flex; align-items: center; justify-content: space-between; padding: 9px 10px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-hairline); font-size: .8rem; }
+.notif-item__meta { min-width: 0; margin-right: 8px; }
+.notif-item strong, .notif-item small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-item__time { color: var(--accent-text); font-size: .74rem; margin-top: 2px; }
+.notif-popover { position: absolute; right: 0; top: calc(100% + 8px); width: 310px; padding: 16px; z-index: var(--z-dropdown); background: var(--bg-glass); backdrop-filter: blur(18px); border: 1px solid var(--border-default); border-radius: 16px; box-shadow: var(--shadow-lg); }
+.notif-popover__header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: .875rem; }
+.notif-popover__empty { font-size: .8125rem; color: var(--text-secondary); line-height: 1.5; }

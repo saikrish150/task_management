@@ -7,12 +7,15 @@ import { LayoutService } from './core/services/layout.service';
 import { AuthService } from './core/services/auth.service';
 import { SecondBrainStore } from './core/services/data-store.service';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
-import { addDays, hashToNotificationId, isOverdueDate, toIsoDate } from './core/utils/date.util';
+import { addDays, hashToNotificationId, isOverdueDate, makeId, toIsoDate } from './core/utils/date.util';
 import { LoginComponent } from './features/auth/login/login.component';
 import { SignupComponent } from './features/auth/signup/signup.component';
 import { JobsComponent } from './features/jobs/jobs.component';
 import { CalendarComponent } from './features/calendar/calendar.component';
 import { ReviewComponent } from './features/review/review.component';
+import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { GoalsComponent } from './features/goals/goals.component';
+import { HabitsComponent } from './features/habits/habits.component';
 import { ConfirmDialogService } from './core/services/confirm-dialog.service';
 import { getStartOfWeek } from './core/utils/date.util';
 import { routes } from './app.routes';
@@ -194,6 +197,7 @@ describe('Second Brain — Full Functional Test Suite', () => {
     expect(isOverdueDate(yesterday, 'done')).toBeFalse();
     expect(hashToNotificationId('abc-123')).toBe(hashToNotificationId('abc-123'));
     expect(hashToNotificationId('abc-123')).toBeGreaterThanOrEqual(0);
+    expect(makeId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
   it('ConfirmDialogService resolves true/false cleanly', async () => {
@@ -275,5 +279,32 @@ describe('Second Brain — Full Functional Test Suite', () => {
     expect(fix.componentInstance.outcome2()).toBe('Finish DSA');
     expect(fix.componentInstance.notes()).toBe('Great momentum');
     expect(fix.componentInstance.appsCount()).toBe(5);
+  });
+
+  it('Dashboard, Goals, and Habits switch cleanly between web and native Android layouts', () => {
+    const layout = TestBed.inject(LayoutService);
+    const { store } = enableIsolatedStoreMode();
+    store.loaded.set(true);
+
+    layout.isNativeApp.set(true);
+    const dashNative = TestBed.createComponent(DashboardComponent);
+    dashNative.detectChanges();
+    expect(dashNative.nativeElement.textContent).toContain('Today');
+    expect(dashNative.nativeElement.textContent).toContain('Weekly Activity');
+
+    const goalsNative = TestBed.createComponent(GoalsComponent);
+    goalsNative.detectChanges();
+    expect(goalsNative.nativeElement.textContent).toContain('0 Active');
+
+    const habitsNative = TestBed.createComponent(HabitsComponent);
+    habitsNative.detectChanges();
+    expect(habitsNative.nativeElement.textContent).toContain('day streak');
+    expect(habitsNative.nativeElement.textContent).toContain('Reminders');
+
+    layout.isNativeApp.set(false);
+    const dashWeb = TestBed.createComponent(DashboardComponent);
+    dashWeb.detectChanges();
+    expect(dashWeb.nativeElement.textContent).toContain('Weekly Progress');
+    expect(dashWeb.nativeElement.textContent).toContain('Progress Overview');
   });
 });

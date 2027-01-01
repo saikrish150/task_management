@@ -67,7 +67,7 @@ interface SearchResultItem {
   `,
   styles: [
     `
-      .palette-backdrop { position: fixed; inset: 0; z-index: var(--z-modal); background: var(--backdrop); backdrop-filter: blur(8px); display: flex; align-items: flex-start; justify-content: center; padding: 11vh var(--space-4) var(--space-4); }
+      .palette-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-modal); background: var(--backdrop); backdrop-filter: blur(8px); display: flex; align-items: flex-start; justify-content: center; padding: 11vh var(--space-4) var(--space-4); }
       .palette { width: 100%; max-width: 600px; overflow: hidden; background: var(--bg-glass); backdrop-filter: blur(18px); border: 1px solid var(--border-default); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
       .palette__input-row { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); color: var(--accent-text); }
       .palette__input { flex: 1; background: transparent; border: none; font-size: 0.9375rem; color: var(--text-primary); }

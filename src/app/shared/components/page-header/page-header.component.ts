@@ -74,6 +74,7 @@ import { AppIconComponent } from '../icon/icon.component';
           align-items: center;
           gap: var(--space-2);
           flex-wrap: wrap;
+          margin-top: 8px;
         }
       }
     `

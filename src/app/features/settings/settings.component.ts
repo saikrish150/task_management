@@ -135,22 +135,27 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
   `,
   styles: [
     `
-      .settings-grid { display: flex; flex-direction: column; gap: var(--space-4); max-width: 820px; }
-      .settings-section { display: flex; flex-direction: column; gap: var(--space-4); }
+      .settings-grid { display: flex; flex-direction: column; max-width: 820px; }
+      .settings-grid > * + * { margin-top: 16px; }
+      .settings-section { display: flex; flex-direction: column; }
+      .settings-section > * + * { margin-top: 14px; }
       h2 { font-size: 1rem; font-weight: 600; }
-      .profile-summary { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: var(--bg-subtle); flex-wrap: wrap; }
-      .profile-summary__meta { flex: 1; display: flex; flex-direction: column; }
+      .profile-summary { display: flex; align-items: center; padding: 12px; border-radius: 10px; background: var(--bg-subtle); flex-wrap: wrap; }
+      .profile-summary__meta { flex: 1; min-width: 120px; display: flex; flex-direction: column; margin-right: 10px; }
       .profile-summary__meta span { font-size: 0.8125rem; color: var(--text-muted); }
-      .profile-avatar { width: 40px; height: 40px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; display: flex; align-items: center; justify-content: center; }
-      .theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      .profile-avatar { width: 40px; height: 40px; margin-right: 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+      .theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-gap: 12px; gap: 12px; }
       @media (max-width: 540px) { .theme-options { grid-template-columns: 1fr; } }
-      .theme-card { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; border-radius: 14px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); font-size: 0.875rem; text-align: left; transition: border-color var(--transition-fast); }
+      .theme-card { display: flex; flex-direction: column; align-items: stretch; padding: 14px; border-radius: 14px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); font-size: 0.875rem; text-align: left; transition: border-color var(--transition-fast); }
+      .theme-card > * + * { margin-top: 10px; }
       .theme-card:hover { border-color: var(--border-strong); }
       .theme-card--active { border-color: var(--gold-metallic); background: var(--bg-active); }
-      .theme-card__meta { display: flex; flex-direction: column; gap: 2px; }
-      .theme-card__meta strong { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; color: var(--text-primary); }
-      .theme-card__meta small { font-size: 0.74rem; color: var(--text-muted); }
-      .theme-preview { height: 54px; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; border: 1px solid rgba(212,175,55,0.22); }
+      .theme-card__meta { display: flex; flex-direction: column; }
+      .theme-card__meta strong { display: inline-flex; align-items: center; font-size: 0.875rem; color: var(--text-primary); }
+      .theme-card__meta strong app-icon { margin-right: 6px; }
+      .theme-card__meta small { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+      .theme-preview { height: 54px; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; border: 1px solid rgba(212,175,55,0.22); }
+      .theme-preview > * + * { margin-top: 6px; }
       .theme-preview--dark { background: #050505; }
       .theme-preview--dark .tp-bar { height: 6px; width: 45%; border-radius: 4px; background: #181818; }
       .theme-preview--dark .tp-row { height: 10px; width: 100%; border-radius: 4px; background: #111111; border: 1px solid rgba(212,175,55,0.14); }

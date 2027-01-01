@@ -16,6 +16,7 @@ import {
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader/skeleton-loader.component';
+import { NativeTodayComponent } from './native-today.component';
 
 interface QuickAction {
   id: string;
@@ -36,9 +37,12 @@ interface WeekBar {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, AppIconComponent, ProgressRingComponent, SkeletonLoaderComponent],
+  imports: [RouterLink, AppIconComponent, ProgressRingComponent, SkeletonLoaderComponent, NativeTodayComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (layout.isNativeApp()) {
+      <app-native-today />
+    } @else {
     <div class="dash">
       <section class="dash-hero">
         <div>
@@ -381,6 +385,7 @@ interface WeekBar {
         </section>
       }
     </div>
+    }
   `,
   styles: [``]
 })

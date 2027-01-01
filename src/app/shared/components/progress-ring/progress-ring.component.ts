@@ -43,7 +43,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       </svg>
       @if (showLabel()) {
         <div class="ring-label">
-          <strong class="tabular-nums" [style.fontSize.px]="labelSize()">{{ clampedPct() }}%</strong>
+          <strong class="tabular-nums" [style.fontSize.px]="labelSize()">{{ labelText() || (clampedPct() + '%') }}</strong>
           @if (subLabel()) {
             <span>{{ subLabel() }}</span>
           }
@@ -87,7 +87,10 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
       .ring-label {
         position: absolute;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -117,6 +120,7 @@ export class ProgressRingComponent {
   readonly size = input<number>(52);
   readonly strokeWidth = input<number>(4.5);
   readonly showLabel = input<boolean>(true);
+  readonly labelText = input<string>('');
   readonly subLabel = input<string>('');
 
   readonly center = computed(() => this.size() / 2);

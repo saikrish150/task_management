@@ -158,7 +158,8 @@ import { DrawingCanvasComponent } from './drawing-canvas.component';
       .note-card h3 { font-size: 0.98rem; cursor: pointer; }
       .note-thumb { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-subtle); cursor: pointer; }
       .note-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; white-space: pre-line; }
-      .tags-row { display: flex; flex-wrap: wrap; gap: 6px; }
+      .tags-row { display: flex; flex-wrap: wrap; }
+      .tags-row > * { margin: 0 6px 4px 0; }
       .fav-star { color: var(--gold-metallic); }
       .note-modal { display: flex; flex-direction: column; max-height: 92vh; overflow: hidden; padding: 0; }
       .note-modal__header { padding: var(--space-4) var(--space-5); margin-bottom: 0; border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }

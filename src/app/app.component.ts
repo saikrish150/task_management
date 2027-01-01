@@ -27,7 +27,7 @@ export class AppComponent {
     try {
       await StatusBar.setOverlaysWebView({ overlay: false });
       await StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light });
-      await StatusBar.setBackgroundColor({ color: dark ? '#050505' : '#faf6ec' });
+      await StatusBar.setBackgroundColor({ color: dark ? '#09090b' : '#faf6ec' });
     } catch {
       // Ignore if plugin unavailable on target WebView
     }

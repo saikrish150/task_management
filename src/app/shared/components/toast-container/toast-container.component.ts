@@ -52,7 +52,7 @@ import { ToastType } from '../../../core/models/toast.model';
       @media (max-width: 767px) {
         .toast-stack {
           right: var(--space-4);
-          bottom: calc(var(--mobile-nav-height) + var(--space-4));
+          bottom: calc(var(--mobile-nav-height) + 22px + env(safe-area-inset-bottom, 0px));
         }
       }
 

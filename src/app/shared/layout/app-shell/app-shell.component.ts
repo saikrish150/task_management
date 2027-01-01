@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, HostListener, computed, inject } fr
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith, tap } from 'rxjs';
+import { AuthService } from '../../../core/services/auth.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../../core/services/data-store.service';
 import { LayoutService } from '../../../core/services/layout.service';
@@ -32,36 +33,48 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="app-shell" [class.app-shell--collapsed]="layout.sidebarCollapsed()">
+    <div class="app-shell" [class.app-shell--collapsed]="layout.sidebarCollapsed()" [class.app-shell--native]="layout.isNativeApp()">
       <div class="app-shell__desktop-sidebar">
         <app-sidebar />
       </div>
 
       <div class="app-shell__main">
         <header class="topbar">
-          <div class="topbar__left">
-            <span class="topbar__mobile-brand">
-              <span class="topbar__mobile-dot"></span>
-              Second Brain
-            </span>
-            <span class="topbar__divider" aria-hidden="true">/</span>
-            <div class="topbar__heading">
-              <span class="topbar__route-title">{{ currentTitle() }}</span>
-              <span class="topbar__route-sub">{{ currentSubtitle() }}</span>
+          @if (layout.isNativeApp()) {
+            <div class="topbar__mobile-left">
+              <a routerLink="/settings" class="topbar__avatar" [attr.aria-label]="auth.displayName()">{{ auth.userInitials() }}</a>
+              <div class="topbar__mobile-greet">
+                <span>{{ greeting() }},</span>
+                <strong>{{ auth.displayName() }}</strong>
+              </div>
             </div>
-          </div>
+          } @else {
+            <div class="topbar__left">
+              <span class="topbar__mobile-brand">
+                <span class="topbar__mobile-dot"></span>
+                Second Brain
+              </span>
+              <span class="topbar__divider" aria-hidden="true">/</span>
+              <div class="topbar__heading">
+                <span class="topbar__route-title">{{ currentTitle() }}</span>
+                <span class="topbar__route-sub">{{ currentSubtitle() }}</span>
+              </div>
+            </div>
+          }
 
           <div class="topbar__right">
-            <button
-              type="button"
-              class="sb-btn sb-btn--ghost sb-btn--sm topbar__search"
-              aria-label="Global search"
-              (click)="layout.openSearch()"
-            >
-              <app-icon name="search" [size]="15" />
-              <span class="topbar__search-text">Search</span>
-              <span class="sb-kbd topbar__kbd">Ctrl K</span>
-            </button>
+            @if (!layout.isNativeApp()) {
+              <button
+                type="button"
+                class="sb-btn sb-btn--ghost sb-btn--sm topbar__search"
+                aria-label="Global search"
+                (click)="layout.openSearch()"
+              >
+                <app-icon name="search" [size]="15" />
+                <span class="topbar__search-text">Search</span>
+                <span class="sb-kbd topbar__kbd">Ctrl K</span>
+              </button>
+            }
 
             <div class="topbar__notif-wrap">
               <button
@@ -70,9 +83,13 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
                 aria-label="Notifications"
                 (click)="layout.toggleNotifications()"
               >
-                <app-icon name="bell" [size]="18" />
+                <app-icon name="bell" [size]="19" [strokeWidth]="1.65" />
                 @if (store.activeRemindersCount() > 0) {
-                  <span class="topbar__notif-badge tabular-nums">{{ store.activeRemindersCount() }}</span>
+                  @if (layout.isNativeApp()) {
+                    <span class="topbar__notif-dot" aria-label="Pending reminders"></span>
+                  } @else {
+                    <span class="topbar__notif-badge tabular-nums">{{ store.activeRemindersCount() }}</span>
+                  }
                 }
               </button>
 
@@ -101,25 +118,36 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
               }
             </div>
 
-            <button
-              type="button"
-              class="sb-btn sb-btn--ghost sb-btn--icon"
-              [attr.aria-label]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
-              [title]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
-              (click)="theme.toggleTheme()"
-            >
-              <app-icon [name]="theme.isDark() ? 'sun' : 'moon'" [size]="17" />
-            </button>
+            @if (!layout.isNativeApp()) {
+              <button
+                type="button"
+                class="sb-btn sb-btn--ghost sb-btn--icon"
+                [attr.aria-label]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+                [title]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
+                (click)="theme.toggleTheme()"
+              >
+                <app-icon [name]="theme.isDark() ? 'sun' : 'moon'" [size]="17" />
+              </button>
 
-            <button
-              type="button"
-              class="sb-btn sb-btn--primary sb-btn--sm topbar__capture"
-              aria-label="Quick Capture"
-              (click)="layout.toggleQuickCapture()"
-            >
-              <app-icon name="plus" [size]="15" />
-              <span class="topbar__capture-text">Capture</span>
-            </button>
+              <button
+                type="button"
+                class="sb-btn sb-btn--primary sb-btn--sm topbar__capture"
+                aria-label="Quick Capture"
+                (click)="layout.toggleQuickCapture()"
+              >
+                <app-icon name="plus" [size]="15" />
+                <span class="topbar__capture-text">Capture</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="sb-btn sb-btn--ghost sb-btn--icon"
+                aria-label="All Modules"
+                (click)="layout.toggleMobileMenu()"
+              >
+                <app-icon name="menu" [size]="19" [strokeWidth]="1.65" />
+              </button>
+            }
           </div>
         </header>
 
@@ -142,253 +170,50 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
   `,
   styles: [
     `
-      .app-shell {
-        min-height: 100dvh;
-        display: flex;
-        background-color: var(--bg-canvas);
-
-        &__desktop-sidebar {
-          display: block;
-
-          @media (max-width: 1023px) {
-            display: none;
-          }
-        }
-
-        &__mobile-nav {
-          display: none;
-
-          @media (max-width: 1023px) {
-            display: block;
-          }
-        }
-
-        &__main {
-          flex: 1;
-          min-width: 0;
-          margin-left: var(--sidebar-width);
-          display: flex;
-          flex-direction: column;
-          transition: margin-left var(--transition-base);
-
-          @media (max-width: 1023px) {
-            margin-left: 0;
-            transition: none;
-            padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
-          }
-        }
-
-        &--collapsed &__main {
-          margin-left: var(--sidebar-collapsed-width);
-
-          @media (max-width: 1023px) {
-            margin-left: 0;
-          }
-        }
-
-        &__content {
-          flex: 1;
-          padding: var(--space-6) var(--space-6) var(--space-10);
-
-          @media (max-width: 767px) {
-            padding: var(--space-4) var(--space-4) var(--space-8);
-          }
-        }
-
-        &__container {
-          width: 100%;
-          max-width: var(--content-max-width);
-          margin: 0 auto;
-        }
-      }
-
-      .topbar {
-        position: sticky;
-        top: 0;
-        z-index: var(--z-sticky);
-        height: var(--topbar-height);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-3);
-        padding: 0 var(--space-6);
-        background-color: var(--bg-surface);
-        border-bottom: 1px solid var(--border-subtle);
-
-        @media (max-width: 767px) {
-          padding: 0 var(--space-4);
-        }
-
-        &__left {
-          display: flex;
-          align-items: center;
-          gap: var(--space-2);
-          min-width: 0;
-        }
-
-        &__mobile-brand {
-          display: none;
-          align-items: center;
-          gap: 8px;
-          font-size: 0.9375rem;
-          font-weight: 700;
-          letter-spacing: -0.02em;
-          white-space: nowrap;
-          flex-shrink: 0;
-
-          @media (max-width: 1023px) {
-            display: inline-flex;
-          }
-        }
-
-        &__mobile-dot {
-          width: 8px;
-          height: 8px;
-          margin-right: 7px;
-          border-radius: var(--radius-full);
-          background-color: var(--accent);
-        }
-
-        &__divider {
-          display: none;
-          margin: 0 7px;
-          color: var(--text-muted);
-
-          @media (max-width: 1023px) {
-            display: inline;
-          }
-        }
-
-        &__heading {
-          display: flex;
-          align-items: baseline;
-          gap: 10px;
-          min-width: 0;
-        }
-
-        &__route-title {
-          font-size: 0.9375rem;
-          font-weight: 600;
-          color: var(--text-primary);
-          white-space: nowrap;
-          letter-spacing: -0.01em;
-        }
-
-        &__route-sub {
-          font-size: 0.78rem;
-          color: var(--text-muted);
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-
-          @media (max-width: 767px) {
-            display: none;
-          }
-        }
-
-        &__right {
-          display: flex;
-          align-items: center;
-
-          > * + * {
-            margin-left: 8px;
-          }
-        }
-
-        &__search {
-          border: 1px solid var(--border-subtle);
-          background-color: var(--bg-subtle);
-
-          @media (max-width: 639px) {
-            width: 36px;
-            padding: 0;
-          }
-        }
-
-        &__search-text,
-        &__kbd,
-        &__capture-text {
-          @media (max-width: 639px) {
-            display: none;
-          }
-        }
-
-        &__capture {
-          @media (max-width: 639px) {
-            width: 36px;
-            padding: 0;
-          }
-        }
-
-        &__notif-wrap {
-          position: relative;
-        }
-
-        &__notif-btn {
-          position: relative;
-        }
-
-        &__notif-badge {
-          position: absolute;
-          top: 2px;
-          right: 2px;
-          min-width: 16px;
-          height: 16px;
-          padding: 0 4px;
-          border-radius: var(--radius-full);
-          background-color: var(--red);
-          color: #fff;
-          font-size: 0.625rem;
-          font-weight: 700;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-      }
-
-      .notif-list { display: flex; flex-direction: column; gap: 8px; }
-      .notif-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-hairline); font-size: 0.8rem; }
-      .notif-item__meta { min-width: 0; }
-      .notif-item strong, .notif-item small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .notif-item__time { color: var(--accent-text); font-size: 0.74rem; margin-top: 2px; }
-
-      .notif-popover {
-        position: absolute;
-        right: 0;
-        top: calc(100% + 8px);
-        width: 310px;
-        padding: var(--space-4);
-        z-index: var(--z-dropdown);
-        background: var(--bg-glass);
-        backdrop-filter: blur(18px);
-        border: 1px solid var(--border-default);
-        border-radius: var(--radius-lg);
-        box-shadow: var(--shadow-lg);
-
-        &__header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: var(--space-2);
-          font-size: 0.875rem;
-        }
-
-        &__empty {
-          font-size: 0.8125rem;
-          color: var(--text-secondary);
-          line-height: 1.5;
-        }
-      }
+      .app-shell { min-height: 100dvh; display: flex; background: var(--bg-canvas); }
+      .app-shell__desktop-sidebar { display: block; @media (max-width: 1023px) { display: none; } }
+      .app-shell__mobile-nav { display: none; @media (max-width: 1023px) { display: block; } }
+      .app-shell__main { flex: 1; min-width: 0; margin-left: var(--sidebar-width); display: flex; flex-direction: column; transition: margin-left var(--transition-base); @media (max-width: 1023px) { margin-left: 0; transition: none; padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)); } }
+      .app-shell--native .app-shell__main { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+      .app-shell--native .app-shell__content { padding: 8px 16px 28px; }
+      .app-shell--collapsed .app-shell__main { margin-left: var(--sidebar-collapsed-width); @media (max-width: 1023px) { margin-left: 0; } }
+      .app-shell__content { flex: 1; padding: 24px 24px 40px; @media (max-width: 767px) { padding: 16px 16px 32px; } }
+      .app-shell__container { width: 100%; max-width: var(--content-max-width); margin: 0 auto; }
+      .topbar { position: sticky; top: 0; z-index: var(--z-sticky); height: var(--topbar-height); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); @media (max-width: 767px) { padding: 0 16px; } }
+      .app-shell--native .topbar { height: 58px; padding: 0 16px; background: var(--bg-canvas); border-bottom-color: transparent; }
+      .topbar__mobile-left { display: flex; align-items: center; min-width: 0; }
+      .topbar__avatar { width: 36px; height: 36px; border-radius: 999px; background: var(--bg-elevated); border: 1px solid var(--accent-border); color: var(--accent-text); font-size: .78rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-right: 10px; }
+      .topbar__mobile-greet { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; span { font-size: .7rem; color: var(--text-muted); } strong { font-size: .9rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+      .topbar__left { display: flex; align-items: center; min-width: 0; }
+      .topbar__mobile-brand { display: none; align-items: center; font-size: .9375rem; font-weight: 700; white-space: nowrap; flex-shrink: 0; @media (max-width: 1023px) { display: inline-flex; } }
+      .topbar__mobile-dot { width: 8px; height: 8px; margin-right: 7px; border-radius: 999px; background: var(--accent); }
+      .topbar__divider { display: none; margin: 0 7px; color: var(--text-muted); @media (max-width: 1023px) { display: inline; } }
+      .topbar__heading { display: flex; align-items: baseline; min-width: 0; }
+      .topbar__route-title { font-size: .9375rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; margin-right: 10px; }
+      .topbar__route-sub { font-size: .78rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; @media (max-width: 767px) { display: none; } }
+      .topbar__right { display: flex; align-items: center; > * + * { margin-left: 8px; } }
+      .topbar__search { border: 1px solid var(--border-subtle); background: var(--bg-subtle); @media (max-width: 639px) { width: 36px; padding: 0; } }
+      .topbar__search-text, .topbar__kbd, .topbar__capture-text { @media (max-width: 639px) { display: none; } }
+      .topbar__kbd { margin-left: 6px; }
+      .topbar__capture { @media (max-width: 639px) { width: 36px; padding: 0; } }
+      .topbar__notif-wrap, .topbar__notif-btn { position: relative; }
+      .topbar__notif-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--red); color: #fff; font-size: .625rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+      .topbar__notif-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 999px; background: var(--gold-metallic); border: 1.5px solid var(--bg-canvas); }
     `
   ]
 })
 export class AppShellComponent {
+  readonly auth = inject(AuthService);
   readonly store = inject(SecondBrainStore);
   readonly layout = inject(LayoutService);
   readonly theme = inject(ThemeService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly router = inject(Router);
   readonly formatDT = formatDateTime;
+  readonly greeting = computed(() => {
+    const h = new Date().getHours();
+    return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  });
   readonly upcomingAlerts = computed(() =>
     this.store.reminders().filter((r) => r.status !== 'done').slice(0, 4)
   );

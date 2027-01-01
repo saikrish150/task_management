@@ -100,7 +100,8 @@ interface CalEvent {
   `,
   styles: [
     `
-      .toggle-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--text-secondary); }
+      .toggle-label { display: inline-flex; align-items: center; font-size: 0.8125rem; color: var(--text-secondary); margin-right: 10px; }
+      .toggle-label input { margin-right: 6px; }
       .cal-layout { display: grid; grid-template-columns: 1.8fr 1fr; gap: var(--space-4); align-items: start; }
       @media (max-width: 960px) { .cal-layout { grid-template-columns: 1fr; } }
       .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }

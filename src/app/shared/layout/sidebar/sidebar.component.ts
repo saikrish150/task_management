@@ -173,7 +173,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
   styles: [
     `
       .sidebar {
-        position: fixed; inset: 0 auto 0 0; width: var(--sidebar-width); z-index: var(--z-sidebar);
+        position: fixed; top: 0; right: auto; bottom: 0; left: 0; width: var(--sidebar-width); z-index: var(--z-sidebar);
         display: flex; flex-direction: column; background: var(--bg-surface);
         border-right: 1px solid var(--border-subtle); padding: 10px 12px; transition: width var(--transition-base);
       }

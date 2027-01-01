@@ -85,12 +85,10 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
             </div>
           </div>
         </div>
-        <div class="sb-progress">
-          <div
-            class="sb-progress__fill"
-            [class.sb-progress__fill--success]="gProg.pct === 100 && gProg.total > 0"
-            [style.width.%]="gProg.pct"
-          ></div>
+        <div class="m-pbar">
+          <div class="m-pbar__fill" [style.width.%]="gProg.pct">
+            <span class="m-pbar__knob"></span>
+          </div>
         </div>
       </section>
 

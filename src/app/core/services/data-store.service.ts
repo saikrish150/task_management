@@ -868,17 +868,27 @@ export class SecondBrainStore {
 
     if (this.useRemote() && this.supabase.client) {
       const c = this.supabase.client;
-      await c.from('areas').insert(sample.areas);
-      await c.from('projects').insert(sample.projects);
-      await c.from('goals').insert(sample.goals);
-      await c.from('sub_goals').insert(sample.subGoals);
-      await c.from('tasks').insert(sample.tasks);
-      await c.from('task_checklist_items').insert(sample.checklistItems);
-      await c.from('habits').insert(sample.habits);
-      await c.from('habit_logs').insert(sample.habitLogs);
-      await c.from('notes').insert(sample.notes);
-      await c.from('job_applications').insert(sample.jobApplications);
-      await c.from('reminders').insert(sample.reminders);
+      const steps: [string, object[]][] = [
+        ['areas', sample.areas],
+        ['projects', sample.projects],
+        ['goals', sample.goals],
+        ['sub_goals', sample.subGoals],
+        ['tasks', sample.tasks],
+        ['task_checklist_items', sample.checklistItems],
+        ['habits', sample.habits],
+        ['habit_logs', sample.habitLogs],
+        ['notes', sample.notes],
+        ['job_applications', sample.jobApplications],
+        ['reminders', sample.reminders]
+      ];
+      for (const [table, rows] of steps) {
+        if (rows.length === 0) continue;
+        const { error } = await c.from(table).insert(rows);
+        if (error) {
+          this.toast.error(`Sample load failed (${table})`, error.message);
+          return;
+        }
+      }
       await this.loadAll();
     } else {
       this.areas.update((l) => [...l, ...sample.areas]);
@@ -915,7 +925,11 @@ export class SecondBrainStore {
         'areas'
       ];
       for (const table of tables) {
-        await c.from(table).delete().eq('is_sample', true);
+        const { error } = await c.from(table).delete().eq('is_sample', true);
+        if (error) {
+          this.toast.error(`Cleanup failed (${table})`, error.message);
+          return;
+        }
       }
       await this.loadAll();
     } else {

@@ -1,4 +1,5 @@
 import { Injectable, effect, signal } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 
 const SIDEBAR_STORAGE_KEY = 'sb_sidebar_collapsed';
 
@@ -8,6 +9,7 @@ const SIDEBAR_STORAGE_KEY = 'sb_sidebar_collapsed';
  */
 @Injectable({ providedIn: 'root' })
 export class LayoutService {
+  readonly isNativeApp = signal<boolean>(Capacitor.isNativePlatform());
   readonly sidebarCollapsed = signal<boolean>(this.readSidebarCollapsed());
   readonly mobileMenuOpen = signal<boolean>(false);
   readonly searchOpen = signal<boolean>(false);

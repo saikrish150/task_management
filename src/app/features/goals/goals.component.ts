@@ -4,19 +4,24 @@ import { RouterLink } from '@angular/router';
 import { Goal, GoalStatus } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
+import { LayoutService } from '../../core/services/layout.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
+import { NativeGoalsComponent } from './native-goals.component';
 
 @Component({
   selector: 'app-goals',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent],
+  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent, NativeGoalsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (layout.isNativeApp()) {
+      <app-native-goals />
+    } @else {
     <app-page-header
       title="Goals"
       subtitle="Outcome hierarchy: Goals → Sub-goals → Tasks with automatic completion progress."
@@ -205,6 +210,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
         </div>
       </div>
     }
+    }
   `,
   styles: [
     `
@@ -224,6 +230,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
 })
 export class GoalsComponent {
   readonly store = inject(SecondBrainStore);
+  readonly layout = inject(LayoutService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);

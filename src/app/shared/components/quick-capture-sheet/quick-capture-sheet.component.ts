@@ -107,7 +107,10 @@ const CAPTURE_OPTIONS: CaptureOption[] = [
     `
       .capture-backdrop {
         position: fixed;
-        inset: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
         z-index: var(--z-modal);
         background-color: var(--backdrop);
         backdrop-filter: blur(8px);
@@ -150,17 +153,19 @@ const CAPTURE_OPTIONS: CaptureOption[] = [
         &__grid {
           display: flex;
           flex-direction: column;
-          gap: var(--space-2);
         }
       }
 
       .capture-option {
         display: flex;
         align-items: center;
-        gap: var(--space-3);
         padding: 12px 14px;
         text-align: left;
         background-color: var(--bg-subtle);
+
+        & + .capture-option {
+          margin-top: 8px;
+        }
 
         &:hover .capture-option__arrow {
           color: var(--accent-text);
@@ -170,6 +175,7 @@ const CAPTURE_OPTIONS: CaptureOption[] = [
         &__icon {
           width: 36px;
           height: 36px;
+          margin-right: 12px;
           border-radius: var(--radius-sm);
           background-color: var(--accent-soft);
           color: var(--accent-text);
