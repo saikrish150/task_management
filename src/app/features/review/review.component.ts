@@ -98,11 +98,12 @@ const CHECKLIST_ITEMS = [
       .review-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: var(--space-4); }
       @media (max-width: 900px) { .review-layout { grid-template-columns: 1fr; } }
       .review-wide { grid-column: 1 / -1; }
-      .check-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); font-size: 0.875rem; text-align: left; }
+      .check-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); font-size: 0.875rem; text-align: left; transition: border-color var(--transition-fast); }
+      .check-row:hover { border-color: var(--border-strong); }
       .metrics-row { display: grid; gap: var(--space-3); }
       .outcomes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
       @media (max-width: 720px) { .outcomes-grid { grid-template-columns: 1fr; } }
-      .hist-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 12px; border-radius: 8px; background: var(--bg-subtle); }
+      .hist-row { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px; border-radius: 12px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); }
       h2 { font-size: 1rem; margin-bottom: var(--space-2); }
     `
   ]

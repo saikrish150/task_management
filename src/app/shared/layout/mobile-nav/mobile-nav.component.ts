@@ -80,17 +80,46 @@ import { AppIconComponent } from '../../components/icon/icon.component';
     }
 
     <nav class="mobile-nav" aria-label="Mobile bottom navigation">
-      @for (item of primaryItems; track item.id) {
-        <a
-          [routerLink]="item.route"
-          routerLinkActive="mobile-nav__item--active"
-          class="mobile-nav__item"
-          (click)="layout.closeMobileMenu()"
+      <a
+        [routerLink]="primaryItems[0].route"
+        routerLinkActive="mobile-nav__item--active"
+        class="mobile-nav__item"
+        (click)="layout.closeMobileMenu()"
+      >
+        <app-icon [name]="primaryItems[0].icon" [size]="19" />
+        <span>{{ primaryItems[0].label }}</span>
+      </a>
+
+      <a
+        [routerLink]="primaryItems[1].route"
+        routerLinkActive="mobile-nav__item--active"
+        class="mobile-nav__item"
+        (click)="layout.closeMobileMenu()"
+      >
+        <app-icon [name]="primaryItems[1].icon" [size]="19" />
+        <span>{{ primaryItems[1].label }}</span>
+      </a>
+
+      <div class="mobile-nav__center">
+        <button
+          type="button"
+          class="mobile-nav__fab"
+          aria-label="Quick Capture"
+          (click)="openCapture()"
         >
-          <app-icon [name]="item.icon" [size]="20" />
-          <span>{{ item.label }}</span>
-        </a>
-      }
+          <app-icon name="plus" [size]="21" [strokeWidth]="2.2" />
+        </button>
+      </div>
+
+      <a
+        [routerLink]="primaryItems[2].route"
+        routerLinkActive="mobile-nav__item--active"
+        class="mobile-nav__item"
+        (click)="layout.closeMobileMenu()"
+      >
+        <app-icon [name]="primaryItems[2].icon" [size]="19" />
+        <span>{{ primaryItems[2].label }}</span>
+      </a>
 
       <button
         type="button"
@@ -98,7 +127,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
         [class.mobile-nav__item--active]="layout.mobileMenuOpen()"
         (click)="layout.toggleMobileMenu()"
       >
-        <app-icon name="more-horizontal" [size]="20" />
+        <app-icon name="more-horizontal" [size]="19" />
         <span>More</span>
       </button>
     </nav>
@@ -115,7 +144,9 @@ import { AppIconComponent } from '../../components/icon/icon.component';
         z-index: var(--z-sidebar);
         display: grid;
         grid-template-columns: repeat(5, 1fr);
-        background-color: var(--bg-surface);
+        align-items: center;
+        background-color: var(--bg-glass);
+        backdrop-filter: blur(18px);
         border-top: 1px solid var(--border-subtle);
 
         &__item {
@@ -124,14 +155,39 @@ import { AppIconComponent } from '../../components/icon/icon.component';
           align-items: center;
           justify-content: center;
           gap: 3px;
-          font-size: 0.6875rem;
+          font-size: 0.65rem;
           font-weight: 500;
           color: var(--text-secondary);
+          height: 100%;
           transition: color var(--transition-fast);
 
           &--active {
             color: var(--accent-text);
             font-weight: 600;
+          }
+        }
+
+        &__center {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        &__fab {
+          width: 44px;
+          height: 44px;
+          border-radius: var(--radius-full);
+          background-color: var(--gold-champagne);
+          color: #0a0a0a;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid var(--border-strong);
+          transition: transform var(--transition-fast), background-color var(--transition-fast);
+
+          &:active {
+            transform: scale(0.94);
+            background-color: var(--gold-champagne-active);
           }
         }
       }
@@ -149,6 +205,10 @@ import { AppIconComponent } from '../../components/icon/icon.component';
         width: 100%;
         max-height: 78vh;
         overflow-y: auto;
+        background: var(--bg-glass);
+        backdrop-filter: blur(18px);
+        border: 1px solid var(--border-default);
+        border-bottom: none;
         border-bottom-left-radius: 0;
         border-bottom-right-radius: 0;
         padding: var(--space-4) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
@@ -226,5 +286,10 @@ export class MobileNavComponent {
   signOut(): void {
     this.layout.closeMobileMenu();
     void this.auth.signOut();
+  }
+
+  openCapture(): void {
+    this.layout.closeMobileMenu();
+    this.layout.toggleQuickCapture();
   }
 }

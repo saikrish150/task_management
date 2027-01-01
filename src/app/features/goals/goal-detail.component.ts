@@ -11,6 +11,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader/skeleton-loader.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
+import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
 
 @Component({
   selector: 'app-goal-detail',
@@ -22,7 +23,8 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
     PageHeaderComponent,
     EmptyStateComponent,
     SkeletonLoaderComponent,
-    AppIconComponent
+    AppIconComponent,
+    ProgressRingComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -66,18 +68,21 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
       <section class="sb-card sb-card--padded goal-overview">
         <div class="goal-overview__row">
-          <div>
-            <span class="sb-muted">Automatic Progress</span>
-            <h2 class="tabular-nums">{{ gProg.pct }}% Complete</h2>
-          </div>
-          <div class="goal-overview__stats">
-            <span class="sb-badge sb-badge--neutral tabular-nums">{{ gProg.completedSubGoals }} / {{ gProg.subGoalCount }} sub-goals</span>
-            <span class="sb-badge sb-badge--accent tabular-nums">{{ gProg.completed }} / {{ gProg.total }} tasks</span>
-            @if (g.due_date) {
-              <span class="sb-badge sb-badge--neutral" [class.sb-overdue]="isOverdue(g.due_date, g.status)">
-                Due {{ formatDate(g.due_date) }}
-              </span>
-            }
+          <div class="goal-overview__hero">
+            <app-progress-ring [percent]="gProg.pct" [size]="86" [strokeWidth]="7" subLabel="done" />
+            <div>
+              <span class="sb-muted">Automatic Progress</span>
+              <h2 class="tabular-nums">{{ gProg.completed }} / {{ gProg.total }} {{ gProg.total === 1 ? 'task' : 'tasks' }} complete</h2>
+              <div class="goal-overview__stats">
+                <span class="sb-badge sb-badge--neutral tabular-nums">{{ gProg.completedSubGoals }} / {{ gProg.subGoalCount }} {{ gProg.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }}</span>
+                <span class="sb-badge sb-badge--accent">{{ g.status }}</span>
+                @if (g.due_date) {
+                  <span class="sb-badge" [class.sb-badge--danger]="isOverdue(g.due_date, g.status)" [class.sb-badge--neutral]="!isOverdue(g.due_date, g.status)">
+                    Due {{ formatDate(g.due_date) }}
+                  </span>
+                }
+              </div>
+            </div>
           </div>
         </div>
         <div class="sb-progress">
@@ -172,9 +177,10 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
                           (click)="store.toggleTaskDone(task.id)"
                         >
                           @if (task.status === 'done') {
-                            <app-icon name="check" [size]="13" />
+                            <app-icon name="check" [size]="11" [strokeWidth]="2.8" />
                           }
                         </button>
+                        <span class="sb-priority-dot" [class]="'sb-priority-dot sb-priority-dot--' + task.priority"></span>
 
                         <div class="task-row__body">
                           <span [class.sb-done-text]="task.status === 'done'">{{ task.title }}</span>
@@ -326,10 +332,18 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
           }
         }
 
+        &__hero {
+          display: flex;
+          align-items: center;
+          gap: var(--space-4);
+          flex-wrap: wrap;
+        }
+
         &__stats {
           display: flex;
           gap: var(--space-2);
           flex-wrap: wrap;
+          margin-top: 8px;
         }
       }
 

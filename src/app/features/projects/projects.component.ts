@@ -6,7 +6,7 @@ import { Project, TaskStatus } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
-import { formatShortDate } from '../../core/utils/date.util';
+import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
@@ -58,11 +58,12 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
           >
             <header class="kanban-col__head">
               <strong>{{ col.label }}</strong>
-              <span class="sb-badge sb-badge--neutral tabular-nums">{{ projectsInColumn(col.id).length }}</span>
+              <span class="sb-badge sb-badge--accent tabular-nums">{{ projectsInColumn(col.id).length }}</span>
             </header>
             <div class="kanban-col__items">
               @for (p of projectsInColumn(col.id); track p.id) {
                 @let prog = store.getProjectProgress(p.id);
+                @let areaName = getAreaName(p.area_id);
                 <article class="proj-card" cdkDrag [cdkDragData]="p">
                   <div class="proj-card__head">
                     <a [routerLink]="['/projects', p.id]"><strong>{{ p.title }}</strong></a>
@@ -76,7 +77,12 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
                   <div class="sb-progress"><div class="sb-progress__fill" [style.width.%]="prog.pct"></div></div>
                   <div class="proj-card__meta">
                     <span class="sb-muted tabular-nums">{{ prog.pct }}% ({{ prog.completed }}/{{ prog.total }})</span>
-                    @if (p.end_date) { <span class="sb-muted">{{ formatDate(p.end_date) }}</span> }
+                    @if (areaName) { <span class="sb-badge sb-badge--neutral">{{ areaName }}</span> }
+                    @if (p.end_date) {
+                      <span class="sb-badge" [class.sb-badge--danger]="isOverdue(p.end_date, p.status)" [class.sb-badge--neutral]="!isOverdue(p.end_date, p.status)">
+                        {{ formatDate(p.end_date) }}
+                      </span>
+                    }
                   </div>
                 </article>
               }
@@ -156,10 +162,11 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
     `
       .kanban-board { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
       .kanban-col { padding: var(--space-3); min-height: 260px; display: flex; flex-direction: column; gap: var(--space-3); background: var(--bg-surface); }
-      .kanban-col__head { display: flex; align-items: center; justify-content: space-between; font-size: 0.875rem; }
+      .kanban-col__head { display: flex; align-items: center; justify-content: space-between; font-size: 0.875rem; color: var(--accent-text); }
       .kanban-col__items { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; }
-      .proj-card { padding: var(--space-3); border-radius: var(--radius-sm); background: var(--bg-card); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; cursor: grab; }
-      .proj-card__head, .proj-card__meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+      .proj-card { padding: var(--space-3); border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 9px; cursor: grab; transition: border-color var(--transition-fast); }
+      .proj-card:hover { border-color: var(--border-strong); }
+      .proj-card__head, .proj-card__meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
       .proj-list-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); flex-wrap: wrap; }
       .proj-list-row__main { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
     `
@@ -199,6 +206,11 @@ export class ProjectsComponent {
   });
 
   formatDate = formatShortDate;
+  isOverdue = isOverdueDate;
+
+  getAreaName(areaId: string | null): string {
+    return areaId ? this.store.areas().find((a) => a.id === areaId)?.name ?? '' : '';
+  }
 
   projectsInColumn(status: TaskStatus): Project[] {
     return this.visibleProjects().filter((p) => p.status === status);

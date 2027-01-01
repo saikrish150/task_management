@@ -2,13 +2,13 @@ import { Reminder, SecondBrainSnapshot } from '../models/domain.model';
 import { addDays, getLastNDates, makeId, toIsoDate } from '../utils/date.util';
 
 export const STARTER_AREAS = [
-  { name: 'Business', description: 'Freelance, product ideas, and side ventures.', color: '#f97316', icon: 'briefcase' },
-  { name: 'Health & Fitness', description: 'Workouts, sleep, nutrition, and energy.', color: '#10b981', icon: 'flame' },
-  { name: 'Investing', description: 'Long-term portfolio, SIPs, and financial planning.', color: '#3b82f6', icon: 'layers' },
-  { name: 'Learning', description: 'Angular, Java, Spring Boot, DSA, and system design.', color: '#f59e0b', icon: 'sparkles' },
-  { name: 'Personal', description: 'Life admin, errands, relationships, and routines.', color: '#8b5cf6', icon: 'home' },
-  { name: 'Trading', description: 'Market review, risk rules, and journal.', color: '#ef4444', icon: 'target' },
-  { name: 'Travel', description: 'Trip planning, packing lists, and bucket list.', color: '#06b6d4', icon: 'calendar' }
+  { name: 'Business', description: 'Freelance, product ideas, and side ventures.', color: '#c9a86a', icon: 'briefcase' },
+  { name: 'Health & Fitness', description: 'Workouts, sleep, nutrition, and energy.', color: '#d4af37', icon: 'flame' },
+  { name: 'Investing', description: 'Long-term portfolio, SIPs, and financial planning.', color: '#b8860b', icon: 'layers' },
+  { name: 'Learning', description: 'Angular, Java, Spring Boot, DSA, and system design.', color: '#f5d67b', icon: 'sparkles' },
+  { name: 'Personal', description: 'Life admin, errands, relationships, and routines.', color: '#a8a29e', icon: 'home' },
+  { name: 'Trading', description: 'Market review, risk rules, and journal.', color: '#e11d2e', icon: 'target' },
+  { name: 'Travel', description: 'Trip planning, packing lists, and bucket list.', color: '#6b6660', icon: 'calendar' }
 ] as const;
 
 export function buildSampleSnapshot(userId: string): SecondBrainSnapshot {
@@ -214,29 +214,29 @@ export function buildSampleSnapshot(userId: string): SecondBrainSnapshot {
     width: 800,
     height: 450,
     strokes: [
-      { id: makeId(), tool: 'rect' as const, color: '#f97316', size: 3, points: [{ x: 80, y: 150 }, { x: 240, y: 260 }] },
-      { id: makeId(), tool: 'arrow' as const, color: '#9ca3af', size: 2, points: [{ x: 245, y: 205 }, { x: 345, y: 205 }] },
-      { id: makeId(), tool: 'rect' as const, color: '#3b82f6', size: 3, points: [{ x: 350, y: 150 }, { x: 520, y: 260 }] },
-      { id: makeId(), tool: 'arrow' as const, color: '#9ca3af', size: 2, points: [{ x: 525, y: 205 }, { x: 615, y: 205 }] },
-      { id: makeId(), tool: 'circle' as const, color: '#10b981', size: 3, points: [{ x: 620, y: 155 }, { x: 730, y: 255 }] }
+      { id: makeId(), tool: 'rect' as const, color: '#d4af37', size: 3, points: [{ x: 80, y: 150 }, { x: 240, y: 260 }] },
+      { id: makeId(), tool: 'arrow' as const, color: '#a8a29e', size: 2, points: [{ x: 245, y: 205 }, { x: 345, y: 205 }] },
+      { id: makeId(), tool: 'rect' as const, color: '#c9a86a', size: 3, points: [{ x: 350, y: 150 }, { x: 520, y: 260 }] },
+      { id: makeId(), tool: 'arrow' as const, color: '#a8a29e', size: 2, points: [{ x: 525, y: 205 }, { x: 615, y: 205 }] },
+      { id: makeId(), tool: 'circle' as const, color: '#f5d67b', size: 3, points: [{ x: 620, y: 155 }, { x: 730, y: 255 }] }
     ],
     texts: [
-      { id: makeId(), x: 108, y: 210, text: 'Angular App', color: '#f3f4f6', fontSize: 18 },
-      { id: makeId(), x: 376, y: 210, text: 'Spring / API', color: '#f3f4f6', fontSize: 18 },
-      { id: makeId(), x: 642, y: 210, text: 'Postgres', color: '#f3f4f6', fontSize: 18 }
+      { id: makeId(), x: 108, y: 210, text: 'Angular App', color: '#f5f0e1', fontSize: 18 },
+      { id: makeId(), x: 376, y: 210, text: 'Spring / API', color: '#f5f0e1', fontSize: 18 },
+      { id: makeId(), x: 642, y: 210, text: 'Postgres', color: '#f5f0e1', fontSize: 18 }
     ]
   };
 
   const sampleThumbSvg = encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" style="background:#0f131a">` +
-      `<rect x="80" y="150" width="160" height="110" rx="10" fill="none" stroke="#f97316" stroke-width="5"/>` +
-      `<text x="160" y="212" fill="#f3f4f6" font-family="sans-serif" font-size="22" text-anchor="middle">Angular</text>` +
-      `<line x1="245" y1="205" x2="345" y2="205" stroke="#9ca3af" stroke-width="4"/>` +
-      `<rect x="350" y="150" width="170" height="110" rx="10" fill="none" stroke="#3b82f6" stroke-width="5"/>` +
-      `<text x="435" y="212" fill="#f3f4f6" font-family="sans-serif" font-size="22" text-anchor="middle">Spring API</text>` +
-      `<line x1="525" y1="205" x2="615" y2="205" stroke="#9ca3af" stroke-width="4"/>` +
-      `<ellipse cx="675" cy="205" rx="58" ry="52" fill="none" stroke="#10b981" stroke-width="5"/>` +
-      `<text x="675" y="212" fill="#f3f4f6" font-family="sans-serif" font-size="22" text-anchor="middle">Postgres</text>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" style="background:#0b0b0b">` +
+      `<rect x="80" y="150" width="160" height="110" rx="10" fill="none" stroke="#d4af37" stroke-width="5"/>` +
+      `<text x="160" y="212" fill="#f5f0e1" font-family="sans-serif" font-size="22" text-anchor="middle">Angular</text>` +
+      `<line x1="245" y1="205" x2="345" y2="205" stroke="#a8a29e" stroke-width="4"/>` +
+      `<rect x="350" y="150" width="170" height="110" rx="10" fill="none" stroke="#c9a86a" stroke-width="5"/>` +
+      `<text x="435" y="212" fill="#f5f0e1" font-family="sans-serif" font-size="22" text-anchor="middle">Spring API</text>` +
+      `<line x1="525" y1="205" x2="615" y2="205" stroke="#a8a29e" stroke-width="4"/>` +
+      `<ellipse cx="675" cy="205" rx="58" ry="52" fill="none" stroke="#f5d67b" stroke-width="5"/>` +
+      `<text x="675" y="212" fill="#f5f0e1" font-family="sans-serif" font-size="22" text-anchor="middle">Postgres</text>` +
       `</svg>`
   );
 

@@ -17,11 +17,12 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path
                 d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z"
-                stroke="currentColor"
-                stroke-width="2"
+                stroke="#D4AF37"
+                stroke-width="1.9"
                 stroke-linejoin="round"
               />
-              <circle cx="12" cy="12" r="3" fill="currentColor" />
+              <circle cx="12" cy="12" r="2.6" fill="#D4AF37" />
+              <circle cx="17.2" cy="6.8" r="1.6" fill="#E11D2E" />
             </svg>
           </span>
           <span>Second Brain</span>
@@ -99,10 +100,9 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
           margin-right: var(--space-2);
           width: 32px;
           height: 32px;
-          border-radius: var(--radius-sm);
-          background-color: var(--accent-soft);
+          border-radius: 10px;
+          background-color: #0d0d0d;
           border: 1px solid var(--accent-border);
-          color: var(--accent);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -123,7 +123,7 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
         width: 100%;
         max-width: 440px;
         padding: var(--space-3) var(--space-4);
-        border-color: rgba(245, 158, 11, 0.35);
+        border-color: rgba(245, 214, 123, 0.30);
         background-color: var(--warning-soft);
 
         &__head {
@@ -152,7 +152,8 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
         width: 100%;
         max-width: 440px;
         padding: var(--space-6);
-        box-shadow: var(--shadow-md);
+        border-color: var(--border-default);
+        box-shadow: none;
 
         &__header {
           margin-bottom: var(--space-5);

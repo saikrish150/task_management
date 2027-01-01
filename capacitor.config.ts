@@ -4,23 +4,23 @@ const config: CapacitorConfig = {
   appId: 'com.secondbrain.app',
   appName: 'Second Brain',
   webDir: 'dist/second-brain/browser',
-  backgroundColor: '#0b0d11',
+  backgroundColor: '#050505',
   android: {
     allowMixedContent: false
   },
   plugins: {
     SplashScreen: {
       launchShowDuration: 1500,
-      backgroundColor: '#0b0d11',
+      backgroundColor: '#050505',
       showSpinner: false,
       androidScaleType: 'CENTER_CROP'
     },
     StatusBar: {
       style: 'DARK',
-      backgroundColor: '#0b0d11'
+      backgroundColor: '#050505'
     },
     LocalNotifications: {
-      iconColor: '#f97316'
+      iconColor: '#d4af37'
     }
   }
 };

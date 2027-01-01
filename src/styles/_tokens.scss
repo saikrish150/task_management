@@ -1,30 +1,45 @@
 // Second Brain Design System Tokens
-// Dark-first palette with a single orange accent (#F97316) and accessible light theme.
+// Flat, calm, modern matte black (#050505 / #111111) with muted champagne gold (#C9A86A / #D4AF37)
+// and sparing crimson red (#E11D2E / #C1121F) only for overdue, high priority, danger, and alerts.
+// No glows, no shiny gradients, no serif display fonts.
 
 :root {
   // Typography
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  // Brand Accent (Orange)
-  --accent: #f97316;
-  --accent-hover: #fb923c;
-  --accent-active: #ea580c;
-  --accent-soft: rgba(249, 115, 22, 0.14);
-  --accent-soft-hover: rgba(249, 115, 22, 0.22);
-  --accent-border: rgba(249, 115, 22, 0.36);
+  // Gold Brand Palette (Flat, muted — zero glow)
+  --gold-metallic: #d4af37;
+  --gold-champagne: #c9a86a;
+  --gold-champagne-hover: #d8bb80;
+  --gold-champagne-active: #b69454;
+  --gold-bright: #f5d67b;
+  --gold-deep: #b8860b;
 
-  // Semantic Status Colors
-  --success: #10b981;
-  --success-soft: rgba(16, 185, 129, 0.14);
-  --warning: #f59e0b;
-  --warning-soft: rgba(245, 158, 11, 0.14);
-  --danger: #ef4444;
-  --danger-soft: rgba(239, 68, 68, 0.14);
-  --info: #3b82f6;
-  --info-soft: rgba(59, 130, 246, 0.14);
+  // Accent aliases (keeps all existing components harmonized seamlessly)
+  --accent: #c9a86a;
+  --accent-hover: #d8bb80;
+  --accent-active: #b69454;
+  --accent-soft: rgba(212, 175, 55, 0.12);
+  --accent-soft-hover: rgba(212, 175, 55, 0.18);
+  --accent-border: rgba(212, 175, 55, 0.28);
 
-  // Spacing Scale
+  // Red Secondary Accent (sparingly for overdue, high priority, danger, notification dot, streak flame)
+  --red: #e11d2e;
+  --red-crimson: #c1121f;
+  --danger: #e11d2e;
+  --danger-soft: rgba(225, 29, 46, 0.13);
+
+  // Semantic Status Tokens mapped to Gold / Black / Red language
+  --success: #c9a86a;
+  --success-soft: rgba(201, 168, 106, 0.14);
+  --success-dot: #22c55e;
+  --warning: #f5d67b;
+  --warning-soft: rgba(245, 214, 123, 0.14);
+  --info: #c8c2b6;
+  --info-soft: rgba(200, 194, 182, 0.13);
+
+  // Spacing Scale (8px system)
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -36,19 +51,19 @@
   --space-12: 48px;
 
   // Radii
-  --radius-xs: 6px;
-  --radius-sm: 8px;
+  --radius-xs: 8px;
+  --radius-sm: 10px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 20px;
   --radius-full: 9999px;
 
   // Layout Dimensions
-  --sidebar-width: 256px;
-  --sidebar-collapsed-width: 74px;
+  --sidebar-width: 248px;
+  --sidebar-collapsed-width: 72px;
   --topbar-height: 60px;
-  --mobile-nav-height: 64px;
-  --content-max-width: 1280px;
+  --mobile-nav-height: 66px;
+  --content-max-width: 1320px;
 
   // Motion
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -63,67 +78,76 @@
   --z-toast: 80;
 }
 
-// Default: Dark Theme
+// Default: Matte Black + Muted Champagne Gold Dark Theme
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg-canvas: #0b0d11;
-  --bg-surface: #11141b;
-  --bg-card: #161a23;
-  --bg-elevated: #1d222e;
-  --bg-subtle: #141821;
-  --bg-hover: rgba(255, 255, 255, 0.048);
-  --bg-active: rgba(249, 115, 22, 0.13);
+  --bg-canvas: #050505;
+  --bg-surface: #0a0a0a;
+  --bg-card: #111111;
+  --bg-elevated: #181818;
+  --bg-subtle: #0d0d0d;
+  --bg-hover: #181818;
+  --bg-active: rgba(212, 175, 55, 0.12);
+  --bg-glass: rgba(12, 12, 12, 0.88);
 
-  --border-subtle: rgba(255, 255, 255, 0.075);
-  --border-default: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-subtle: rgba(212, 175, 55, 0.14);
+  --border-default: rgba(212, 175, 55, 0.22);
+  --border-strong: rgba(212, 175, 55, 0.42);
+  --border-hairline: rgba(245, 240, 225, 0.08);
 
-  --text-primary: #f3f4f6;
-  --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
-  --text-on-accent: #ffffff;
-  --accent-text: #fb923c;
+  --text-primary: #fffdf7;
+  --text-secondary: #d4cfc3;
+  --text-muted: #9e978b;
+  --text-on-accent: #0a0a0a;
+  --accent-text: #e8c75c;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.65);
-  --shadow-accent: 0 4px 16px rgba(249, 115, 22, 0.28);
+  // Flat aesthetic: borders on cards, subtle shadows only on floating overlays
+  --shadow-sm: none;
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.72);
+  --shadow-accent: none;
 
-  --skeleton-base: #1b202b;
-  --skeleton-highlight: #252c3b;
-  --backdrop: rgba(5, 7, 10, 0.72);
+  --skeleton-base: #151515;
+  --skeleton-highlight: #1f1d18;
+  --backdrop: rgba(0, 0, 0, 0.72);
 }
 
-// Light Theme
+// Light Theme: Warm Ivory / Cream + Gold & Red
 [data-theme='light'] {
   color-scheme: light;
 
-  --bg-canvas: #f6f7f9;
-  --bg-surface: #ffffff;
+  --bg-canvas: #faf6ec;
+  --bg-surface: #f5efe0;
   --bg-card: #ffffff;
-  --bg-elevated: #ffffff;
-  --bg-subtle: #f1f3f6;
-  --bg-hover: rgba(15, 23, 42, 0.045);
-  --bg-active: rgba(249, 115, 22, 0.1);
+  --bg-elevated: #fcfaf4;
+  --bg-subtle: #f3ede0;
+  --bg-hover: rgba(184, 134, 11, 0.08);
+  --bg-active: rgba(212, 175, 55, 0.16);
+  --bg-glass: rgba(255, 255, 255, 0.92);
 
-  --border-subtle: #e5e7eb;
-  --border-default: #d1d5db;
-  --border-strong: #9ca3af;
+  --border-subtle: rgba(184, 134, 11, 0.18);
+  --border-default: rgba(184, 134, 11, 0.30);
+  --border-strong: rgba(184, 134, 11, 0.52);
+  --border-hairline: rgba(17, 17, 17, 0.08);
 
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #6b7280;
-  --text-on-accent: #ffffff;
-  --accent-text: #ea580c;
+  --text-primary: #141210;
+  --text-secondary: #57524c;
+  --text-muted: #7a736b;
+  --text-on-accent: #0a0a0a;
+  --accent-text: #9a6e08;
+  --warning: #a16f0a;
+  --warning-soft: rgba(212, 175, 55, 0.18);
+  --success: #9a6e08;
+  --success-soft: rgba(212, 175, 55, 0.18);
 
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 18px 44px rgba(15, 23, 42, 0.14);
-  --shadow-accent: 0 4px 14px rgba(234, 88, 12, 0.22);
+  --shadow-sm: none;
+  --shadow-md: 0 8px 24px rgba(20, 18, 16, 0.08);
+  --shadow-lg: 0 18px 42px rgba(20, 18, 16, 0.14);
+  --shadow-accent: none;
 
-  --skeleton-base: #e6e9ef;
-  --skeleton-highlight: #f3f5f8;
-  --backdrop: rgba(15, 23, 42, 0.45);
+  --skeleton-base: #ede6d6;
+  --skeleton-highlight: #f7f2e7;
+  --backdrop: rgba(10, 9, 8, 0.42);
 }

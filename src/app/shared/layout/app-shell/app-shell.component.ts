@@ -45,7 +45,10 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
               Second Brain
             </span>
             <span class="topbar__divider" aria-hidden="true">/</span>
-            <span class="topbar__route-title">{{ currentTitle() }}</span>
+            <div class="topbar__heading">
+              <span class="topbar__route-title">{{ currentTitle() }}</span>
+              <span class="topbar__route-sub">{{ currentSubtitle() }}</span>
+            </div>
           </div>
 
           <div class="topbar__right">
@@ -55,7 +58,7 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
               aria-label="Global search"
               (click)="layout.openSearch()"
             >
-              <app-icon name="search" [size]="16" />
+              <app-icon name="search" [size]="15" />
               <span class="topbar__search-text">Search</span>
               <span class="sb-kbd topbar__kbd">Ctrl K</span>
             </button>
@@ -74,20 +77,20 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
               </button>
 
               @if (layout.notificationsOpen()) {
-                <div class="notif-popover sb-card" role="dialog" aria-label="Notification center">
+                <div class="notif-popover" role="dialog" aria-label="Notification center">
                   <div class="notif-popover__header">
                     <strong>Reminders</strong>
                     <a routerLink="/reminders" class="sb-section-link" (click)="layout.closeNotifications()">Open all</a>
                   </div>
                   @if (upcomingAlerts().length === 0) {
-                    <p class="notif-popover__empty">No pending reminders right now.</p>
+                    <p class="notif-popover__empty">All caught up. No pending reminders.</p>
                   } @else {
                     <div class="notif-list">
                       @for (r of upcomingAlerts(); track r.id) {
                         <div class="notif-item">
-                          <div>
+                          <div class="notif-item__meta">
                             <strong>{{ r.title }}</strong>
-                            <small class="sb-muted">{{ formatDT(r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at) }}</small>
+                            <small class="notif-item__time">{{ formatDT(r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at) }}</small>
                           </div>
                           <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="store.completeReminder(r.id)">Done</button>
                         </div>
@@ -105,7 +108,7 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
               [title]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
               (click)="theme.toggleTheme()"
             >
-              <app-icon [name]="theme.isDark() ? 'sun' : 'moon'" [size]="18" />
+              <app-icon [name]="theme.isDark() ? 'sun' : 'moon'" [size]="17" />
             </button>
 
             <button
@@ -114,14 +117,14 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
               aria-label="Quick Capture"
               (click)="layout.toggleQuickCapture()"
             >
-              <app-icon name="plus" [size]="16" />
+              <app-icon name="plus" [size]="15" />
               <span class="topbar__capture-text">Capture</span>
             </button>
           </div>
         </header>
 
         <main class="app-shell__content" (click)="layout.closeNotifications()">
-          <div class="app-shell__container">
+          <div class="app-shell__container sb-page-enter">
             <router-outlet />
           </div>
         </main>
@@ -241,12 +244,14 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
         &__mobile-dot {
           width: 8px;
           height: 8px;
+          margin-right: 7px;
           border-radius: var(--radius-full);
           background-color: var(--accent);
         }
 
         &__divider {
           display: none;
+          margin: 0 7px;
           color: var(--text-muted);
 
           @media (max-width: 1023px) {
@@ -254,19 +259,40 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
           }
         }
 
+        &__heading {
+          display: flex;
+          align-items: baseline;
+          gap: 10px;
+          min-width: 0;
+        }
+
         &__route-title {
-          font-size: 0.875rem;
+          font-size: 0.9375rem;
           font-weight: 600;
-          color: var(--text-secondary);
+          color: var(--text-primary);
+          white-space: nowrap;
+          letter-spacing: -0.01em;
+        }
+
+        &__route-sub {
+          font-size: 0.78rem;
+          color: var(--text-muted);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+
+          @media (max-width: 767px) {
+            display: none;
+          }
         }
 
         &__right {
           display: flex;
           align-items: center;
-          gap: var(--space-2);
+
+          > * + * {
+            margin-left: 8px;
+          }
         }
 
         &__search {
@@ -310,7 +336,7 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
           height: 16px;
           padding: 0 4px;
           border-radius: var(--radius-full);
-          background-color: var(--accent);
+          background-color: var(--red);
           color: #fff;
           font-size: 0.625rem;
           font-weight: 700;
@@ -321,16 +347,22 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
       }
 
       .notif-list { display: flex; flex-direction: column; gap: 8px; }
-      .notif-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 8px; background: var(--bg-subtle); font-size: 0.8rem; }
-      .notif-item strong, .notif-item small { display: block; }
+      .notif-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-hairline); font-size: 0.8rem; }
+      .notif-item__meta { min-width: 0; }
+      .notif-item strong, .notif-item small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .notif-item__time { color: var(--accent-text); font-size: 0.74rem; margin-top: 2px; }
 
       .notif-popover {
         position: absolute;
         right: 0;
         top: calc(100% + 8px);
-        width: 300px;
+        width: 310px;
         padding: var(--space-4);
         z-index: var(--z-dropdown);
+        background: var(--bg-glass);
+        backdrop-filter: blur(18px);
+        border: 1px solid var(--border-default);
+        border-radius: var(--radius-lg);
         box-shadow: var(--shadow-lg);
 
         &__header {
@@ -379,6 +411,23 @@ export class AppShellComponent {
     const allItems = NAV_SECTIONS.flatMap((section) => section.items);
     const matched = allItems.find((item) => url === item.route || url.startsWith(`${item.route}/`));
     return matched?.label ?? 'Command Center';
+  });
+
+  readonly currentSubtitle = computed(() => {
+    const url = this.currentUrl().split('?')[0];
+    if (url.startsWith('/dashboard')) return 'Focus, goals & momentum';
+    if (url.startsWith('/goals')) return 'Goal → Sub-goal → Task hierarchy';
+    if (url.startsWith('/tasks')) return 'Execution & priorities';
+    if (url.startsWith('/reminders')) return 'Alerts & follow-ups';
+    if (url.startsWith('/projects')) return 'Boards & deliverables';
+    if (url.startsWith('/habits')) return 'Daily consistency & streaks';
+    if (url.startsWith('/notes')) return 'Writing & canvas sketches';
+    if (url.startsWith('/areas')) return 'Life & career domains';
+    if (url.startsWith('/calendar')) return 'Schedule & due dates';
+    if (url.startsWith('/jobs')) return 'Applications & pipeline';
+    if (url.startsWith('/review')) return 'Weekly reflection';
+    if (url.startsWith('/settings')) return 'Preferences & export';
+    return 'Second Brain';
   });
 
   @HostListener('window:keydown', ['$event'])

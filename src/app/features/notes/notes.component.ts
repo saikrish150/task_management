@@ -159,12 +159,12 @@ import { DrawingCanvasComponent } from './drawing-canvas.component';
       .note-thumb { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-subtle); cursor: pointer; }
       .note-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; white-space: pre-line; }
       .tags-row { display: flex; flex-wrap: wrap; gap: 6px; }
-      .fav-star { color: var(--accent); }
+      .fav-star { color: var(--gold-metallic); }
       .note-modal { display: flex; flex-direction: column; max-height: 92vh; overflow: hidden; padding: 0; }
       .note-modal__header { padding: var(--space-4) var(--space-5); margin-bottom: 0; border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
       .note-modal__form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
       .note-modal__body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-5); }
-      .note-modal__actions { margin-top: 0; padding: var(--space-3) var(--space-5); flex-shrink: 0; background: var(--bg-card); }
+      .note-modal__actions { margin-top: 0; padding: var(--space-3) var(--space-5); flex-shrink: 0; background: var(--bg-surface); }
     `
   ]
 })

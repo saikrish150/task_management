@@ -13,7 +13,7 @@ import { DrawingDocument, DrawingPoint, DrawingStroke, DrawingTextBox, DrawingTo
 import { makeId } from '../../core/utils/date.util';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
-const COLORS = ['#f97316', '#f3f4f6', '#111827', '#3b82f6', '#10b981', '#ef4444', '#f59e0b', '#a855f7'];
+const COLORS = ['#d4af37', '#f5d67b', '#c9a86a', '#f5f0e1', '#e11d2e', '#a8a29e', '#6b6660', '#141210'];
 const SIZES = [2, 4, 8, 14];
 
 /**
@@ -119,7 +119,7 @@ const SIZES = [2, 4, 8, 14];
       .swatch { width: 20px; height: 20px; border-radius: 999px; border: 2px solid var(--border-default); }
       .swatch--active { border-color: var(--accent); transform: scale(1.15); }
       .zoom-label { font-size: 0.75rem; min-width: 38px; text-align: center; color: var(--text-secondary); }
-      .canvas-viewport { overflow: hidden; border-radius: var(--radius-sm); border: 1px solid var(--border-default); background: #0f131a; touch-action: none; display: flex; justify-content: center; }
+      .canvas-viewport { overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--border-default); background: #0b0b0b; touch-action: none; display: flex; justify-content: center; }
       .draw-canvas { width: auto; max-width: 100%; height: auto; max-height: min(44vh, 380px); display: block; touch-action: none; cursor: crosshair; }
     `
   ]
@@ -146,7 +146,7 @@ export class DrawingCanvasComponent implements AfterViewInit {
   ];
 
   readonly tool = signal<DrawingTool>('pen');
-  readonly color = signal('#f97316');
+  readonly color = signal('#d4af37');
   readonly strokeSize = signal(4);
   readonly zoom = signal(1);
 
@@ -213,7 +213,7 @@ export class DrawingCanvasComponent implements AfterViewInit {
     this.activeStroke = {
       id: makeId(),
       tool: activeTool,
-      color: activeTool === 'eraser' ? '#0f131a' : this.color(),
+      color: activeTool === 'eraser' ? '#0b0b0b' : this.color(),
       size: activeTool === 'highlighter' ? this.strokeSize() * 3.5 : activeTool === 'eraser' ? this.strokeSize() * 4 : this.strokeSize(),
       opacity: activeTool === 'highlighter' ? 0.3 : 1,
       points: [pt]
@@ -313,15 +313,15 @@ export class DrawingCanvasComponent implements AfterViewInit {
     if (!ctx) return;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#0f131a';
+    ctx.fillStyle = '#0b0b0b';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.save();
     ctx.translate(this.panX, this.panY);
     ctx.scale(this.zoom(), this.zoom());
 
-    // Subtle grid backdrop
-    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    // Subtle gold hairline grid backdrop
+    ctx.strokeStyle = 'rgba(212,175,55,0.06)';
     ctx.lineWidth = 1;
     for (let x = 0; x <= 880; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 480); ctx.stroke(); }
     for (let y = 0; y <= 480; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(880, y); ctx.stroke(); }

@@ -9,11 +9,12 @@ import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
+import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
 
 @Component({
   selector: 'app-goals',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, EmptyStateComponent, AppIconComponent],
+  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header
@@ -68,15 +69,26 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
           @let prog = store.getGoalProgress(goal.id);
           @let areaName = getAreaName(goal.area_id);
           <article class="goal-card sb-card sb-card--padded sb-card--interactive">
-            <div class="goal-card__head">
-              <span
-                class="sb-badge"
-                [class.sb-badge--success]="goal.status === 'completed'"
-                [class.sb-badge--accent]="goal.status === 'active'"
-                [class.sb-badge--neutral]="goal.status === 'archived'"
-              >
-                {{ goal.status }}
-              </span>
+            <div class="goal-card__top">
+              <app-progress-ring [percent]="prog.pct" [size]="56" [strokeWidth]="4.5" />
+              <div class="goal-card__title-wrap">
+                <div class="goal-card__badges">
+                  <span
+                    class="sb-badge"
+                    [class.sb-badge--solid-gold]="goal.status === 'completed'"
+                    [class.sb-badge--accent]="goal.status === 'active'"
+                    [class.sb-badge--neutral]="goal.status === 'archived'"
+                  >
+                    {{ goal.status }}
+                  </span>
+                  @if (goal.due_date && isOverdue(goal.due_date, goal.status)) {
+                    <span class="sb-badge sb-badge--danger">Overdue</span>
+                  }
+                </div>
+                <a [routerLink]="['/goals', goal.id]" class="goal-card__body">
+                  <h2>{{ goal.title }}</h2>
+                </a>
+              </div>
               <div class="sb-row-actions">
                 <button
                   type="button"
@@ -97,17 +109,14 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
               </div>
             </div>
 
-            <a [routerLink]="['/goals', goal.id]" class="goal-card__body">
-              <h2>{{ goal.title }}</h2>
-              @if (goal.description) {
-                <p>{{ goal.description }}</p>
-              }
-            </a>
+            @if (goal.description) {
+              <p class="goal-card__desc">{{ goal.description }}</p>
+            }
 
             <div class="goal-card__progress">
               <div class="goal-card__progress-row">
                 <span class="sb-muted tabular-nums">{{ prog.completed }} / {{ prog.total }} {{ prog.total === 1 ? 'task' : 'tasks' }} done</span>
-                <strong class="tabular-nums">{{ prog.pct }}%</strong>
+                <strong class="tabular-nums goal-card__subcount">{{ prog.subGoalCount }} {{ prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }}</strong>
               </div>
               <div class="sb-progress">
                 <div
@@ -119,7 +128,6 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
             </div>
 
             <div class="goal-card__foot">
-              <span class="sb-muted tabular-nums">{{ prog.subGoalCount }} {{ prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }}</span>
               @if (areaName) {
                 <span class="sb-badge sb-badge--neutral">{{ areaName }}</span>
               }
@@ -202,10 +210,13 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
     `
       .sort-select { width: auto; min-width: 165px; }
       .goal-card { display: flex; flex-direction: column; gap: var(--space-3); }
-      .goal-card__head, .goal-card__progress-row, .goal-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-      .goal-card__body { flex: 1; }
-      .goal-card__body h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: 4px; }
-      .goal-card__body p { font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.45; }
+      .goal-card__top { display: flex; align-items: flex-start; gap: 12px; }
+      .goal-card__title-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+      .goal-card__badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .goal-card__progress-row, .goal-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+      .goal-card__body h2 { font-size: 1.02rem; font-weight: 600; line-height: 1.3; }
+      .goal-card__desc { font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.45; }
+      .goal-card__subcount { font-size: 0.78rem; color: var(--accent-text); }
       .goal-card__progress { display: flex; flex-direction: column; gap: 6px; }
       .goal-card__open { width: 100%; margin-top: 2px; }
     `

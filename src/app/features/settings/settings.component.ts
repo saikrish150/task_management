@@ -52,10 +52,26 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
         <h2>Appearance</h2>
         <div class="theme-options">
           <button type="button" class="theme-card" [class.theme-card--active]="theme.isDark()" (click)="selectTheme('dark')">
-            <app-icon name="moon" [size]="16" /><strong>Dark Theme (Default)</strong>
+            <div class="theme-preview theme-preview--dark" aria-hidden="true">
+              <span class="tp-bar"></span>
+              <span class="tp-row"></span>
+              <span class="tp-accent"></span>
+            </div>
+            <div class="theme-card__meta">
+              <strong><app-icon name="moon" [size]="14" /> Gold-Black (Default)</strong>
+              <small>Matte #050505 canvas, champagne gold accents</small>
+            </div>
           </button>
           <button type="button" class="theme-card" [class.theme-card--active]="theme.isLight()" (click)="selectTheme('light')">
-            <app-icon name="sun" [size]="16" /><strong>Light Theme</strong>
+            <div class="theme-preview theme-preview--light" aria-hidden="true">
+              <span class="tp-bar"></span>
+              <span class="tp-row"></span>
+              <span class="tp-accent"></span>
+            </div>
+            <div class="theme-card__meta">
+              <strong><app-icon name="sun" [size]="14" /> Ivory-Gold</strong>
+              <small>Warm #FAF6EC cream, crisp white cards</small>
+            </div>
           </button>
         </div>
       </section>
@@ -128,8 +144,21 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
       .profile-avatar { width: 40px; height: 40px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; display: flex; align-items: center; justify-content: center; }
       .theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
       @media (max-width: 540px) { .theme-options { grid-template-columns: 1fr; } }
-      .theme-card { display: flex; align-items: center; gap: 10px; padding: 16px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); font-size: 0.875rem; }
-      .theme-card--active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); color: var(--accent-text); }
+      .theme-card { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; border-radius: 14px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); font-size: 0.875rem; text-align: left; transition: border-color var(--transition-fast); }
+      .theme-card:hover { border-color: var(--border-strong); }
+      .theme-card--active { border-color: var(--gold-metallic); background: var(--bg-active); }
+      .theme-card__meta { display: flex; flex-direction: column; gap: 2px; }
+      .theme-card__meta strong { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; color: var(--text-primary); }
+      .theme-card__meta small { font-size: 0.74rem; color: var(--text-muted); }
+      .theme-preview { height: 54px; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; border: 1px solid rgba(212,175,55,0.22); }
+      .theme-preview--dark { background: #050505; }
+      .theme-preview--dark .tp-bar { height: 6px; width: 45%; border-radius: 4px; background: #181818; }
+      .theme-preview--dark .tp-row { height: 10px; width: 100%; border-radius: 4px; background: #111111; border: 1px solid rgba(212,175,55,0.14); }
+      .theme-preview--dark .tp-accent { height: 5px; width: 32%; border-radius: 4px; background: #c9a86a; }
+      .theme-preview--light { background: #faf6ec; }
+      .theme-preview--light .tp-bar { height: 6px; width: 45%; border-radius: 4px; background: #e8dec6; }
+      .theme-preview--light .tp-row { height: 10px; width: 100%; border-radius: 4px; background: #ffffff; border: 1px solid rgba(184,134,11,0.22); }
+      .theme-preview--light .tp-accent { height: 5px; width: 32%; border-radius: 4px; background: #c9a86a; }
       .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
       .setting-row strong { display: block; font-size: 0.875rem; }
       .setting-row p { margin-top: 2px; font-size: 0.8125rem; color: var(--text-secondary); }

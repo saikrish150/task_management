@@ -67,14 +67,14 @@ interface SearchResultItem {
   `,
   styles: [
     `
-      .palette-backdrop { position: fixed; inset: 0; z-index: var(--z-modal); background: var(--backdrop); backdrop-filter: blur(4px); display: flex; align-items: flex-start; justify-content: center; padding: 11vh var(--space-4) var(--space-4); }
-      .palette { width: 100%; max-width: 600px; overflow: hidden; box-shadow: var(--shadow-lg); }
-      .palette__input-row { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); color: var(--text-muted); }
+      .palette-backdrop { position: fixed; inset: 0; z-index: var(--z-modal); background: var(--backdrop); backdrop-filter: blur(8px); display: flex; align-items: flex-start; justify-content: center; padding: 11vh var(--space-4) var(--space-4); }
+      .palette { width: 100%; max-width: 600px; overflow: hidden; background: var(--bg-glass); backdrop-filter: blur(18px); border: 1px solid var(--border-default); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+      .palette__input-row { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); color: var(--accent-text); }
       .palette__input { flex: 1; background: transparent; border: none; font-size: 0.9375rem; color: var(--text-primary); }
       .palette__input:focus { outline: none; }
       .palette__list { max-height: 380px; overflow-y: auto; padding: 8px; }
-      .palette__item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 8px; text-align: left; }
-      .palette__item--active, .palette__item:hover { background: var(--bg-hover); }
+      .palette__item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; text-align: left; transition: background-color var(--transition-fast); }
+      .palette__item--active, .palette__item:hover { background: var(--bg-active); }
       .palette__item-icon { width: 30px; height: 30px; border-radius: 7px; background: var(--bg-subtle); color: var(--text-secondary); display: flex; align-items: center; justify-content: center; }
       .palette__item--active .palette__item-icon { background: var(--accent-soft); color: var(--accent-text); }
       .palette__item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }

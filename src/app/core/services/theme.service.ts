@@ -25,7 +25,7 @@ export class ThemeService {
 
       const metaThemeColor = this.document.querySelector('meta[name="theme-color"]');
       if (metaThemeColor) {
-        metaThemeColor.setAttribute('content', current === 'dark' ? '#0b0d11' : '#f6f7f9');
+        metaThemeColor.setAttribute('content', current === 'dark' ? '#050505' : '#faf6ec');
       }
 
       try {

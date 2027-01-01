@@ -7,11 +7,13 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader/skeleton-loader.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
+import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
+import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-project-detail',
   standalone: true,
-  imports: [RouterLink, PageHeaderComponent, EmptyStateComponent, SkeletonLoaderComponent, AppIconComponent],
+  imports: [RouterLink, PageHeaderComponent, EmptyStateComponent, SkeletonLoaderComponent, AppIconComponent, ProgressRingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (!store.loaded() || (store.loading() && !project())) {
@@ -36,8 +38,21 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
       </app-page-header>
       <section class="sb-card sb-card--padded" style="margin-bottom: var(--space-4)">
         <div class="sb-section-head">
-          <div><h2>Progress</h2><p class="tabular-nums">{{ prog.completed }} / {{ prog.total }} {{ prog.total === 1 ? 'task' : 'tasks' }} complete ({{ prog.pct }}%)</p></div>
-          <span class="sb-badge sb-badge--accent">{{ p.status.replace('_', ' ') }}</span>
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+            <app-progress-ring [percent]="prog.pct" [size]="64" [strokeWidth]="5.5" />
+            <div>
+              <h2>Progress</h2>
+              <p class="tabular-nums">{{ prog.completed }} / {{ prog.total }} {{ prog.total === 1 ? 'task' : 'tasks' }} complete</p>
+            </div>
+          </div>
+          <div class="sb-row-actions">
+            @if (p.end_date) {
+              <span class="sb-badge" [class.sb-badge--danger]="isOverdue(p.end_date, p.status)" [class.sb-badge--neutral]="!isOverdue(p.end_date, p.status)">
+                Due {{ formatDate(p.end_date) }}
+              </span>
+            }
+            <span class="sb-badge sb-badge--accent">{{ p.status.replace('_', ' ') }}</span>
+          </div>
         </div>
         <div class="sb-progress"><div class="sb-progress__fill" [style.width.%]="prog.pct"></div></div>
       </section>
@@ -68,6 +83,8 @@ export class ProjectDetailComponent {
 
   readonly project = computed(() => this.store.projects().find((p) => p.id === this.id()) ?? null);
   readonly projectTasks = computed(() => this.store.tasks().filter((t) => t.project_id === this.id()));
+  readonly formatDate = formatShortDate;
+  readonly isOverdue = isOverdueDate;
 
   back(): void { void this.router.navigateByUrl('/projects'); }
   goTasks(): void { void this.router.navigateByUrl('/tasks'); }

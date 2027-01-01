@@ -110,7 +110,7 @@ const CAPTURE_OPTIONS: CaptureOption[] = [
         inset: 0;
         z-index: var(--z-modal);
         background-color: var(--backdrop);
-        backdrop-filter: blur(4px);
+        backdrop-filter: blur(8px);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -121,6 +121,10 @@ const CAPTURE_OPTIONS: CaptureOption[] = [
         width: 100%;
         max-width: 520px;
         padding: var(--space-5);
+        background-color: var(--bg-glass);
+        backdrop-filter: blur(18px);
+        border: 1px solid var(--border-default);
+        border-radius: var(--radius-lg);
         box-shadow: var(--shadow-lg);
         animation: capture-in 170ms var(--ease-out);
 

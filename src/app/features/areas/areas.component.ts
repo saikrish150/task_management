@@ -113,7 +113,7 @@ export class AreasComponent {
   readonly form = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
     description: [''],
-    color: ['#f97316']
+    color: ['#c9a86a']
   });
 
   countGoals(id: string) { return this.store.goals().filter((g) => g.area_id === id).length; }
@@ -124,7 +124,7 @@ export class AreasComponent {
   openCreate(): void {
     this.editingId.set(null);
     this.submitted.set(false);
-    this.form.reset({ name: '', description: '', color: '#f97316' });
+    this.form.reset({ name: '', description: '', color: '#c9a86a' });
     this.modalOpen.set(true);
   }
 

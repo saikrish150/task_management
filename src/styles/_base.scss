@@ -1,4 +1,4 @@
-// Base resets, typography defaults, and accessibility focus rules
+// Base resets, clean Inter sans-serif typography, subtle page motion, and accessibility focus rules
 
 *,
 *::before,
@@ -21,6 +21,7 @@ body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  font-size: 14px;
   line-height: 1.5;
   transition: background-color var(--transition-base), color var(--transition-base);
 }
@@ -33,6 +34,7 @@ h5,
 h6,
 p {
   margin: 0;
+  font-family: var(--font-sans);
 }
 
 a {
@@ -63,7 +65,7 @@ ol {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--gold-metallic);
   outline-offset: 2px;
 }
 
@@ -83,10 +85,25 @@ ol {
   border: 0;
 }
 
-// Custom minimal scrollbars
+@keyframes sb-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sb-page-enter {
+  animation: sb-page-in 200ms var(--ease-out);
+}
+
+// Thin gold-tinted minimal scrollbars
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {

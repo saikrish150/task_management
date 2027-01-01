@@ -2,9 +2,13 @@ import { ThemeMode } from '../services/theme.service';
 
 export interface DailyFocusData {
   topTask?: string;
+  topTaskDone?: boolean;
   jobAction?: string;
+  jobActionDone?: boolean;
   deepWork?: string;
+  deepWorkDone?: boolean;
   habitNote?: string;
+  habitNoteDone?: boolean;
 }
 
 export interface UserProfile {

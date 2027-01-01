@@ -72,15 +72,15 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
               @if (r.note) {
                 <p class="sb-muted">{{ r.note }}</p>
               }
-              <small class="sb-muted" [class.sb-overdue]="isOverdue(r)">
+              <small class="rem-time" [class.sb-overdue]="isOverdue(r)">
                 {{ formatDT(r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at) }}
                 @if (r.status === 'snoozed') { · Snoozed }
               </small>
             </div>
             <div class="sb-row-actions rem-row__actions">
               @if (r.status !== 'done') {
-                <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="store.snoozeReminder(r.id, '1h')">+1h</button>
-                <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="store.snoozeReminder(r.id, 'tomorrow')">Tomorrow</button>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="store.snoozeReminder(r.id, '1h')">+1h</button>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="store.snoozeReminder(r.id, 'tomorrow')">Tomorrow</button>
                 <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="complete(r)">Done</button>
               }
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit reminder" (click)="openEdit(r)">
@@ -155,9 +155,10 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
   styles: [
     `
       .rem-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); flex-wrap: wrap; }
-      .rem-row--overdue { border-color: rgba(239, 68, 68, 0.38); }
+      .rem-row--overdue { border-color: rgba(225, 29, 46, 0.36); }
       .rem-row__main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 4px; }
       .rem-row__head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+      .rem-time { font-size: 0.84rem; font-weight: 600; color: var(--accent-text); }
       .rem-row__actions { flex-wrap: wrap; }
     `
   ]

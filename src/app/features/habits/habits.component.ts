@@ -8,11 +8,12 @@ import { getLastNDates, toIsoDate } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
+import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
 
 @Component({
   selector: 'app-habits',
   standalone: true,
-  imports: [ReactiveFormsModule, PageHeaderComponent, EmptyStateComponent, AppIconComponent],
+  imports: [ReactiveFormsModule, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header title="Habits" subtitle="Build momentum with daily check-ins, 7-day grids, and streak tracking.">
@@ -39,7 +40,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
           @for (h of activeHabits(); track h.id) {
             <button type="button" class="today-pill" [class.today-pill--done]="isDone(h.id, today)" (click)="store.toggleHabitLog(h.id, today)">
               <span class="sb-check" [class.sb-check--done]="isDone(h.id, today)">
-                @if (isDone(h.id, today)) { <app-icon name="check" [size]="12" /> }
+                @if (isDone(h.id, today)) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
               </span>
               <span>{{ h.title }}</span>
             </button>
@@ -76,12 +77,16 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
                       [attr.aria-label]="'Toggle ' + h.title + ' on ' + d"
                       (click)="store.toggleHabitLog(h.id, d)"
                     >
-                      @if (isDone(h.id, d)) { <app-icon name="check" [size]="12" /> }
+                      @if (isDone(h.id, d)) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
                     </button>
                   </td>
                 }
-                <td class="num-col tabular-nums"><span class="sb-badge sb-badge--accent">{{ store.getHabitStreak(h.id) }}d</span></td>
-                <td class="num-col tabular-nums">{{ store.getHabitCompletionRate(h.id, 7) }}%</td>
+                <td class="num-col tabular-nums">
+                  <span class="streak-chip"><app-icon name="flame" [size]="13" class="sb-streak-flame" />{{ store.getHabitStreak(h.id) }}d</span>
+                </td>
+                <td class="num-col">
+                  <app-progress-ring [percent]="store.getHabitCompletionRate(h.id, 7)" [size]="40" [strokeWidth]="3.5" />
+                </td>
                 <td>
                   <div class="sb-row-actions">
                     <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit habit" (click)="openEdit(h)"><app-icon name="edit" [size]="14" /></button>
@@ -145,8 +150,10 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
       .day-col, .num-col { text-align: center !important; }
       .day-col small { display: block; font-size: 0.7rem; color: var(--text-muted); font-weight: 400; }
       .habit-name-cell { display: flex; flex-direction: column; }
-      .grid-dot { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--border-default); background: var(--bg-subtle); display: inline-flex; align-items: center; justify-content: center; color: #fff; }
-      .grid-dot--done { background: var(--accent); border-color: var(--accent); }
+      .grid-dot { width: 28px; height: 28px; border-radius: 999px; border: 1.5px solid var(--border-hairline); background: transparent; display: inline-flex; align-items: center; justify-content: center; color: #0a0a0a; transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast); }
+      .grid-dot:hover { border-color: var(--gold-champagne); }
+      .grid-dot--done { background: var(--gold-champagne); border-color: var(--gold-champagne); }
+      .streak-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 0.8125rem; font-weight: 600; color: var(--text-primary); }
     `
   ]
 })

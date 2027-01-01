@@ -79,26 +79,20 @@ export interface NavSection {
 
 export const NAV_SECTIONS: NavSection[] = [
   {
-    id: 'overview',
-    title: 'Overview',
+    id: 'main',
+    title: 'Main',
     items: [
-      { id: 'dashboard', label: 'Dashboard', route: '/dashboard', icon: 'home' }
-    ]
-  },
-  {
-    id: 'execution',
-    title: 'Execution',
-    items: [
+      { id: 'dashboard', label: 'Dashboard', route: '/dashboard', icon: 'home' },
       { id: 'goals', label: 'Goals', route: '/goals', icon: 'target' },
       { id: 'tasks', label: 'Tasks', route: '/tasks', icon: 'check-square' },
-      { id: 'reminders', label: 'Reminders', route: '/reminders', icon: 'bell' },
-      { id: 'projects', label: 'Projects', route: '/projects', icon: 'folder-kanban' }
+      { id: 'reminders', label: 'Reminders', route: '/reminders', icon: 'bell' }
     ]
   },
   {
-    id: 'knowledge',
-    title: 'Knowledge & Rhythm',
+    id: 'track',
+    title: 'Track',
     items: [
+      { id: 'projects', label: 'Projects', route: '/projects', icon: 'folder-kanban' },
       { id: 'habits', label: 'Habits', route: '/habits', icon: 'flame' },
       { id: 'notes', label: 'Notes', route: '/notes', icon: 'file-text' },
       { id: 'areas', label: 'Areas', route: '/areas', icon: 'layers' },
@@ -106,8 +100,8 @@ export const NAV_SECTIONS: NavSection[] = [
     ]
   },
   {
-    id: 'career',
-    title: 'Career & Review',
+    id: 'system',
+    title: 'Career & System',
     items: [
       { id: 'jobs', label: 'Job Search', route: '/jobs', icon: 'briefcase' },
       { id: 'review', label: 'Weekly Review', route: '/review', icon: 'clipboard-check' }
@@ -116,8 +110,7 @@ export const NAV_SECTIONS: NavSection[] = [
 ];
 
 export const MOBILE_PRIMARY_NAV: NavItem[] = [
-  { id: 'dashboard', label: 'Home', route: '/dashboard', icon: 'home' },
+  { id: 'dashboard', label: 'Dashboard', route: '/dashboard', icon: 'home' },
   { id: 'tasks', label: 'Tasks', route: '/tasks', icon: 'check-square' },
-  { id: 'goals', label: 'Goals', route: '/goals', icon: 'target' },
-  { id: 'notes', label: 'Notes', route: '/notes', icon: 'file-text' }
+  { id: 'goals', label: 'Goals', route: '/goals', icon: 'target' }
 ];

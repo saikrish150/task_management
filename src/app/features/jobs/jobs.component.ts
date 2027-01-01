@@ -36,10 +36,10 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
     </app-page-header>
 
     <section class="job-stats">
-      <div class="sb-card sb-card--padded"><span class="sb-muted">This Week</span><strong class="tabular-nums">{{ store.applicationsThisWeekCount() }}</strong></div>
-      <div class="sb-card sb-card--padded"><span class="sb-muted">Total Applied</span><strong class="tabular-nums">{{ store.jobApplications().length }}</strong></div>
-      <div class="sb-card sb-card--padded"><span class="sb-muted">Interviews</span><strong class="tabular-nums">{{ interviewCount() }}</strong></div>
-      <div class="sb-card sb-card--padded"><span class="sb-muted">Offers</span><strong class="tabular-nums">{{ offerCount() }}</strong></div>
+      <div class="sb-card sb-card--padded job-stat"><span class="sb-muted">This Week</span><strong class="tabular-nums">{{ store.applicationsThisWeekCount() }}</strong></div>
+      <div class="sb-card sb-card--padded job-stat"><span class="sb-muted">Total Applied</span><strong class="tabular-nums">{{ store.jobApplications().length }}</strong></div>
+      <div class="sb-card sb-card--padded job-stat"><span class="sb-muted">Interviews</span><strong class="tabular-nums job-stat__gold">{{ interviewCount() }}</strong></div>
+      <div class="sb-card sb-card--padded job-stat"><span class="sb-muted">Offers</span><strong class="tabular-nums job-stat__gold">{{ offerCount() }}</strong></div>
     </section>
 
     <div class="sb-toolbar">
@@ -61,12 +61,12 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
     } @else {
       <div class="sb-stack">
         @for (app of filteredApps(); track app.id) {
-          <article class="sb-card job-row" [class.job-row--followup]="isFollowUpSoon(app.follow_up_date, app.status)">
+          <article class="sb-card job-row" [class.job-row--overdue]="isFollowUpOverdue(app.follow_up_date, app.status)" [class.job-row--followup]="!isFollowUpOverdue(app.follow_up_date, app.status) && isFollowUpSoon(app.follow_up_date, app.status)">
             <div class="job-row__main">
               <div class="job-row__head">
                 <strong>{{ app.company }}</strong>
                 <span class="sb-muted">— {{ app.role }}</span>
-                <span class="sb-badge" [class.sb-badge--success]="app.status === 'offer'" [class.sb-badge--accent]="app.status === 'interview'" [class.sb-badge--danger]="app.status === 'rejected'" [class.sb-badge--neutral]="app.status === 'applied'">
+                <span class="sb-badge" [class.sb-badge--solid-gold]="app.status === 'offer'" [class.sb-badge--bright-gold]="app.status === 'interview'" [class.sb-badge--danger]="app.status === 'rejected'" [class.sb-badge--accent]="app.status === 'applied'">
                   {{ app.status }}
                 </span>
               </div>
@@ -74,7 +74,7 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
                 @if (app.location) { <span class="sb-muted">{{ app.location }}</span> }
                 <span class="sb-muted">Applied {{ formatDate(app.applied_date) }}</span>
                 @if (app.follow_up_date) {
-                  <span class="sb-badge" [class.sb-badge--warning]="isFollowUpSoon(app.follow_up_date, app.status)" [class.sb-badge--neutral]="!isFollowUpSoon(app.follow_up_date, app.status)">
+                  <span class="sb-badge" [class.sb-badge--danger]="isFollowUpOverdue(app.follow_up_date, app.status)" [class.sb-badge--bright-gold]="!isFollowUpOverdue(app.follow_up_date, app.status) && isFollowUpSoon(app.follow_up_date, app.status)" [class.sb-badge--neutral]="!isFollowUpSoon(app.follow_up_date, app.status)">
                     Follow-up: {{ formatDate(app.follow_up_date) }}
                   </span>
                 }
@@ -156,9 +156,11 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
     `
       .job-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
       @media (max-width: 760px) { .job-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      .job-stats strong { display: block; font-size: 1.55rem; margin-top: 4px; }
+      .job-stats strong { display: block; font-size: 1.75rem; font-weight: 700; margin-top: 4px; letter-spacing: -0.025em; }
+      .job-stat__gold { color: var(--accent-text); }
       .job-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); flex-wrap: wrap; }
-      .job-row--followup { border-color: rgba(245, 158, 11, 0.45); }
+      .job-row--followup { border-color: rgba(245, 214, 123, 0.36); }
+      .job-row--overdue { border-color: rgba(225, 29, 46, 0.38); }
       .job-row__main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 6px; }
       .job-row__head, .job-row__meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     `
@@ -221,6 +223,11 @@ export class JobsComponent {
     if (!ok) return;
     await this.store.deleteJobApplication(app.id);
     this.toast.info('Application deleted', app.company);
+  }
+
+  isFollowUpOverdue(date: string | null, status: JobStatus): boolean {
+    if (!date || status === 'rejected' || status === 'offer') return false;
+    return isOverdueDate(date);
   }
 
   isFollowUpSoon(date: string | null, status: JobStatus): boolean {

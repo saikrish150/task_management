@@ -10,6 +10,7 @@ interface CalEvent {
   title: string;
   type: 'task' | 'reminder' | 'goal';
   done: boolean;
+  overdue: boolean;
 }
 
 @Component({
@@ -58,7 +59,7 @@ interface CalEvent {
               <span class="cal-cell__num tabular-nums">{{ +date.slice(8) }}</span>
               <div class="cal-cell__dots">
                 @for (ev of evs.slice(0, 3); track ev.id) {
-                  <span class="ev-pill" [class]="'ev-pill--' + ev.type">{{ ev.title }}</span>
+                  <span class="ev-pill" [class]="'ev-pill ev-pill--' + ev.type" [class.ev-pill--overdue]="ev.overdue">{{ ev.title }}</span>
                 }
                 @if (evs.length > 3) { <small class="sb-muted">+{{ evs.length - 3 }} more</small> }
               </div>
@@ -85,7 +86,7 @@ interface CalEvent {
         <div class="sb-stack">
           @for (ev of selectedEvents(); track ev.id) {
             <div class="day-ev">
-              <span class="sb-badge" [class.sb-badge--accent]="ev.type === 'task'" [class.sb-badge--warning]="ev.type === 'reminder'" [class.sb-badge--neutral]="ev.type === 'goal'">
+              <span class="sb-badge" [class.sb-badge--danger]="ev.overdue || ev.type === 'reminder'" [class.sb-badge--accent]="ev.type === 'task' && !ev.overdue" [class.sb-badge--neutral]="ev.type === 'goal' && !ev.overdue">
                 {{ ev.type }}
               </span>
               <span [class.sb-done-text]="ev.done">{{ ev.title }}</span>
@@ -104,15 +105,17 @@ interface CalEvent {
       @media (max-width: 960px) { .cal-layout { grid-template-columns: 1fr; } }
       .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
       .cal-weekday { font-size: 0.7rem; font-weight: 600; color: var(--text-muted); text-align: center; padding: 6px 0; }
-      .cal-cell { min-height: 76px; padding: 6px; border-radius: 8px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; overflow: hidden; }
-      .cal-cell--today { border-color: var(--accent); }
-      .cal-cell--selected { background: var(--bg-active); border-color: var(--accent); }
-      .cal-cell__num { font-size: 0.75rem; font-weight: 600; }
+      .cal-cell { min-height: 78px; padding: 6px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; overflow: hidden; transition: border-color var(--transition-fast); }
+      .cal-cell:hover { border-color: var(--border-strong); }
+      .cal-cell--today { border-color: var(--gold-metallic); }
+      .cal-cell--today .cal-cell__num { width: 22px; height: 22px; border-radius: 999px; background: var(--gold-champagne); color: #0a0a0a; display: inline-flex; align-items: center; justify-content: center; }
+      .cal-cell--selected { background: var(--bg-active); border-color: var(--gold-metallic); }
+      .cal-cell__num { font-size: 0.75rem; font-weight: 600; color: var(--text-primary); }
       .cal-cell__dots { width: 100%; display: flex; flex-direction: column; gap: 2px; }
-      .ev-pill { display: block; width: 100%; font-size: 0.65rem; padding: 2px 4px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ev-pill { display: block; width: 100%; font-size: 0.65rem; padding: 2px 5px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .ev-pill--task { background: var(--accent-soft); color: var(--accent-text); }
-      .ev-pill--reminder { background: var(--warning-soft); color: var(--warning); }
-      .ev-pill--goal { background: var(--info-soft); color: var(--info); }
+      .ev-pill--reminder, .ev-pill--overdue { background: var(--danger-soft); color: var(--red); }
+      .ev-pill--goal { background: rgba(245, 214, 123, 0.14); color: var(--warning); }
       .day-add-wrap { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--space-4); }
       .day-add { display: flex; gap: 8px; }
       .day-ev { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg-subtle); font-size: 0.85rem; }
@@ -169,17 +172,18 @@ export class CalendarComponent {
     const out: CalEvent[] = [];
     for (const t of this.store.tasks()) {
       if (t.due_date === date && (incDone || t.status !== 'done')) {
-        out.push({ id: `t-${t.id}`, title: t.title, type: 'task', done: t.status === 'done' });
+        out.push({ id: `t-${t.id}`, title: t.title, type: 'task', done: t.status === 'done', overdue: t.status !== 'done' && date < this.today });
       }
     }
     for (const r of this.store.reminders()) {
-      if (r.remind_at.slice(0, 10) === date && (incDone || r.status !== 'done')) {
-        out.push({ id: `r-${r.id}`, title: r.title, type: 'reminder', done: r.status === 'done' });
+      const rDate = (r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at).slice(0, 10);
+      if (rDate === date && (incDone || r.status !== 'done')) {
+        out.push({ id: `r-${r.id}`, title: r.title, type: 'reminder', done: r.status === 'done', overdue: r.status !== 'done' && new Date(r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at).getTime() < Date.now() });
       }
     }
     for (const g of this.store.goals()) {
       if (g.due_date === date && (incDone || g.status !== 'completed')) {
-        out.push({ id: `g-${g.id}`, title: g.title, type: 'goal', done: g.status === 'completed' });
+        out.push({ id: `g-${g.id}`, title: g.title, type: 'goal', done: g.status === 'completed', overdue: g.status !== 'completed' && date < this.today });
       }
     }
     return out;

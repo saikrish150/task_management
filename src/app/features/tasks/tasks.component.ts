@@ -113,9 +113,10 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
               (click)="store.toggleTaskDone(task.id)"
             >
               @if (task.status === 'done') {
-                <app-icon name="check" [size]="13" />
+                <app-icon name="check" [size]="11" [strokeWidth]="2.8" />
               }
             </button>
+            <span class="sb-priority-dot task-item__dot" [class]="'sb-priority-dot task-item__dot sb-priority-dot--' + task.priority" [title]="task.priority + ' priority'"></span>
 
             <div class="task-item__main" (click)="openEdit(task)">
               @if (bc.goalTitle && bc.subGoalTitle) {
@@ -130,7 +131,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                 <span
                   class="sb-badge"
                   [class.sb-badge--danger]="task.priority === 'high'"
-                  [class.sb-badge--warning]="task.priority === 'medium'"
+                  [class.sb-badge--bright-gold]="task.priority === 'medium'"
                   [class.sb-badge--neutral]="task.priority === 'low'"
                 >
                   {{ task.priority }}
@@ -150,7 +151,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
               </div>
             </div>
 
-            <div class="sb-row-actions">
+            <div class="sb-row-actions task-item__actions">
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit task" (click)="openEdit(task)">
                 <app-icon name="edit" [size]="15" />
               </button>
@@ -299,10 +300,14 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
       @media (max-width: 960px) { .filters-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       @media (max-width: 480px) { .filters-row { grid-template-columns: 1fr; } }
       .task-item { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); }
-      .task-item--overdue { border-color: rgba(239, 68, 68, 0.38); }
+      .task-item:hover { border-color: var(--border-strong); }
+      .task-item--overdue { border-color: rgba(225, 29, 46, 0.34); }
+      .task-item__dot { margin-top: 7px; }
       .task-item__main { flex: 1; min-width: 0; cursor: pointer; }
       .task-item__main h3 { font-size: 0.9375rem; font-weight: 600; margin: 2px 0 6px; }
       .task-item__meta { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+      .task-item__actions { opacity: 0.72; transition: opacity var(--transition-fast); }
+      .task-item:hover .task-item__actions { opacity: 1; }
       .checklist-box { padding: var(--space-3); background: var(--bg-subtle); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); }
       .checklist-add, .checklist-row { display: flex; align-items: center; gap: var(--space-2); }
       .checklist-row__text { flex: 1; font-size: 0.8125rem; }

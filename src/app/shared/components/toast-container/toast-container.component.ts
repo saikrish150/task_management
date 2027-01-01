@@ -62,7 +62,8 @@ import { ToastType } from '../../../core/models/toast.model';
         align-items: flex-start;
         gap: var(--space-3);
         padding: var(--space-3) var(--space-4);
-        background-color: var(--bg-elevated);
+        background-color: var(--bg-glass);
+        backdrop-filter: blur(16px);
         border: 1px solid var(--border-default);
         border-radius: var(--radius-md);
         box-shadow: var(--shadow-lg);
@@ -79,8 +80,8 @@ import { ToastType } from '../../../core/models/toast.model';
         }
 
         &--success .toast__icon {
-          background-color: var(--success-soft);
-          color: var(--success);
+          background-color: var(--accent-soft);
+          color: var(--accent-text);
         }
 
         &--info .toast__icon {
