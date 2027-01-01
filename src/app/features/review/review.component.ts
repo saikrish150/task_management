@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
 import { getStartOfWeek } from '../../core/utils/date.util';
@@ -72,10 +73,19 @@ const CHECKLIST_ITEMS = [
               <div class="hist-row">
                 <div>
                   <strong>Week of {{ r.week_start }}</strong>
-                  <p class="sb-muted">{{ r.applications_count }} apps · {{ r.replies_count }} replies · {{ r.interviews_count }} interviews</p>
+                  <p class="sb-muted">
+                    {{ r.applications_count }} {{ r.applications_count === 1 ? 'app' : 'apps' }} ·
+                    {{ r.replies_count }} {{ r.replies_count === 1 ? 'reply' : 'replies' }} ·
+                    {{ r.interviews_count }} {{ r.interviews_count === 1 ? 'interview' : 'interviews' }}
+                  </p>
+                  @if (r.top_outcomes.length > 0) {
+                    <p class="sb-muted">Outcomes: {{ r.top_outcomes.join(' • ') }}</p>
+                  }
                   @if (r.notes) { <p class="sb-muted">{{ r.notes }}</p> }
                 </div>
-                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="store.deleteReview(r.id)"><app-icon name="trash" [size]="15" /></button>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete review" (click)="deleteReview(r.id, r.week_start)">
+                  <app-icon name="trash" [size]="15" />
+                </button>
               </div>
             }
           </div>
@@ -99,19 +109,48 @@ const CHECKLIST_ITEMS = [
 })
 export class ReviewComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
 
   readonly weekStart = getStartOfWeek();
   readonly checklistDefs = CHECKLIST_ITEMS;
 
   readonly checklist = signal<Record<string, boolean>>({});
-  readonly appsCount = signal(this.store.applicationsThisWeekCount());
-  readonly repliesCount = signal(this.store.jobApplications().filter((j) => j.status === 'interview' || j.status === 'offer').length);
-  readonly interviewsCount = signal(this.store.jobApplications().filter((j) => j.status === 'interview').length);
+  readonly appsCount = signal(0);
+  readonly repliesCount = signal(0);
+  readonly interviewsCount = signal(0);
   readonly outcome1 = signal('');
   readonly outcome2 = signal('');
   readonly outcome3 = signal('');
   readonly notes = signal('');
+
+  private hydratedForWeek = false;
+
+  constructor() {
+    effect(() => {
+      if (!this.store.loaded() || this.hydratedForWeek) {
+        return;
+      }
+      this.hydratedForWeek = true;
+      const saved = this.store.reviews().find((r) => r.week_start === this.weekStart);
+      if (saved) {
+        this.checklist.set({ ...(saved.checklist ?? {}) });
+        this.appsCount.set(saved.applications_count);
+        this.repliesCount.set(saved.replies_count);
+        this.interviewsCount.set(saved.interviews_count);
+        this.outcome1.set(saved.top_outcomes?.[0] ?? '');
+        this.outcome2.set(saved.top_outcomes?.[1] ?? '');
+        this.outcome3.set(saved.top_outcomes?.[2] ?? '');
+        this.notes.set(saved.notes ?? '');
+      } else {
+        this.appsCount.set(this.store.applicationsThisWeekCount());
+        this.repliesCount.set(
+          this.store.jobApplications().filter((j) => j.status === 'interview' || j.status === 'offer').length
+        );
+        this.interviewsCount.set(this.store.jobApplications().filter((j) => j.status === 'interview').length);
+      }
+    });
+  }
 
   val(event: Event): string { return (event.target as HTMLInputElement | HTMLTextAreaElement).value; }
 
@@ -129,6 +168,25 @@ export class ReviewComponent {
       replies_count: this.repliesCount(),
       interviews_count: this.interviewsCount()
     });
-    this.toast.success('Weekly review saved', `Logged for week of ${this.weekStart}.`);
+    this.toast.success('Weekly review saved', `Saved for week of ${this.weekStart}.`);
+  }
+
+  async deleteReview(id: string, week: string): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete weekly review?',
+      message: `Remove the saved review entry for the week of ${week}? This cannot be undone.`
+    });
+    if (!ok) {
+      return;
+    }
+    await this.store.deleteReview(id);
+    if (week === this.weekStart) {
+      this.checklist.set({});
+      this.outcome1.set('');
+      this.outcome2.set('');
+      this.outcome3.set('');
+      this.notes.set('');
+    }
+    this.toast.info('Review deleted', `Week of ${week}`);
   }
 }

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Goal, GoalStatus } from '../../core/models/domain.model';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
@@ -105,7 +106,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
             <div class="goal-card__progress">
               <div class="goal-card__progress-row">
-                <span class="sb-muted tabular-nums">{{ prog.completed }} / {{ prog.total }} tasks done</span>
+                <span class="sb-muted tabular-nums">{{ prog.completed }} / {{ prog.total }} {{ prog.total === 1 ? 'task' : 'tasks' }} done</span>
                 <strong class="tabular-nums">{{ prog.pct }}%</strong>
               </div>
               <div class="sb-progress">
@@ -118,7 +119,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
             </div>
 
             <div class="goal-card__foot">
-              <span class="sb-muted tabular-nums">{{ prog.subGoalCount }} sub-goals</span>
+              <span class="sb-muted tabular-nums">{{ prog.subGoalCount }} {{ prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }}</span>
               @if (areaName) {
                 <span class="sb-badge sb-badge--neutral">{{ areaName }}</span>
               }
@@ -212,6 +213,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 })
 export class GoalsComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
@@ -315,6 +317,12 @@ export class GoalsComponent {
   }
 
   async removeGoal(goal: Goal): Promise<void> {
+    const prog = this.store.getGoalProgress(goal.id);
+    const ok = await this.confirm.ask({
+      title: 'Delete goal?',
+      message: `Delete "${goal.title}" along with ${prog.subGoalCount} ${prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals'} and ${prog.total} ${prog.total === 1 ? 'task' : 'tasks'}? This cannot be undone.`
+    });
+    if (!ok) return;
     await this.store.deleteGoal(goal.id);
     this.toast.info('Goal deleted', goal.title);
   }

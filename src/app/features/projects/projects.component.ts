@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { Project, TaskStatus } from '../../core/models/domain.model';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatShortDate } from '../../core/utils/date.util';
@@ -66,8 +67,9 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
                   <div class="proj-card__head">
                     <a [routerLink]="['/projects', p.id]"><strong>{{ p.title }}</strong></a>
                     <div class="sb-row-actions">
-                      <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="openEdit(p)"><app-icon name="edit" [size]="14" /></button>
-                      <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="toggleArchive(p)"><app-icon name="archive" [size]="14" /></button>
+                      <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" title="Edit project" aria-label="Edit project" (click)="openEdit(p)"><app-icon name="edit" [size]="14" /></button>
+                      <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" [title]="p.is_archived ? 'Restore project' : 'Archive project'" [attr.aria-label]="p.is_archived ? 'Restore project' : 'Archive project'" (click)="toggleArchive(p)"><app-icon name="archive" [size]="14" /></button>
+                      <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" title="Delete permanently" aria-label="Delete project permanently" (click)="deleteProject(p)"><app-icon name="trash" [size]="14" /></button>
                     </div>
                   </div>
                   @if (p.description) { <p class="sb-muted">{{ p.description }}</p> }
@@ -94,9 +96,9 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
               @if (p.end_date) { <span class="sb-muted">Due {{ formatDate(p.end_date) }}</span> }
             </div>
             <div class="sb-row-actions">
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="openEdit(p)"><app-icon name="edit" [size]="15" /></button>
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="toggleArchive(p)"><app-icon name="archive" [size]="15" /></button>
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="store.deleteProject(p.id)"><app-icon name="trash" [size]="15" /></button>
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" title="Edit project" aria-label="Edit project" (click)="openEdit(p)"><app-icon name="edit" [size]="15" /></button>
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" [title]="p.is_archived ? 'Restore project' : 'Archive project'" [attr.aria-label]="p.is_archived ? 'Restore project' : 'Archive project'" (click)="toggleArchive(p)"><app-icon name="archive" [size]="15" /></button>
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" title="Delete permanently" aria-label="Delete project permanently" (click)="deleteProject(p)"><app-icon name="trash" [size]="15" /></button>
             </div>
           </article>
         }
@@ -165,6 +167,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 })
 export class ProjectsComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
@@ -215,7 +218,17 @@ export class ProjectsComponent {
 
   async toggleArchive(p: Project): Promise<void> {
     await this.store.updateProject(p.id, { is_archived: !p.is_archived });
-    this.toast.info(p.is_archived ? 'Project unarchived' : 'Project archived', p.title);
+    this.toast.info(p.is_archived ? 'Project restored' : 'Project archived', p.title);
+  }
+
+  async deleteProject(p: Project): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete project permanently?',
+      message: `Permanently delete "${p.title}"? Linked tasks will remain as standalone tasks.`
+    });
+    if (!ok) return;
+    await this.store.deleteProject(p.id);
+    this.toast.info('Project deleted', p.title);
   }
 
   openCreate(): void {

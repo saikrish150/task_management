@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { filter, map, startWith } from 'rxjs';
+import { filter, map, startWith, tap } from 'rxjs';
+import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../../core/services/data-store.service';
 import { LayoutService } from '../../../core/services/layout.service';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -13,6 +14,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
 import { ToastContainerComponent } from '../../components/toast-container/toast-container.component';
 import { SearchPaletteComponent } from '../../components/search-palette/search-palette.component';
 import { QuickCaptureSheetComponent } from '../../components/quick-capture-sheet/quick-capture-sheet.component';
+import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-dialog.component';
 
 @Component({
   selector: 'app-shell',
@@ -25,7 +27,8 @@ import { QuickCaptureSheetComponent } from '../../components/quick-capture-sheet
     AppIconComponent,
     ToastContainerComponent,
     SearchPaletteComponent,
-    QuickCaptureSheetComponent
+    QuickCaptureSheetComponent,
+    ConfirmDialogComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -84,7 +87,7 @@ import { QuickCaptureSheetComponent } from '../../components/quick-capture-sheet
                         <div class="notif-item">
                           <div>
                             <strong>{{ r.title }}</strong>
-                            <small class="sb-muted">{{ formatDT(r.remind_at) }}</small>
+                            <small class="sb-muted">{{ formatDT(r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at) }}</small>
                           </div>
                           <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="store.completeReminder(r.id)">Done</button>
                         </div>
@@ -130,6 +133,7 @@ import { QuickCaptureSheetComponent } from '../../components/quick-capture-sheet
 
       <app-search-palette />
       <app-quick-capture-sheet />
+      <app-confirm-dialog />
       <app-toast-container />
     </div>
   `,
@@ -350,6 +354,7 @@ export class AppShellComponent {
   readonly store = inject(SecondBrainStore);
   readonly layout = inject(LayoutService);
   readonly theme = inject(ThemeService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly router = inject(Router);
   readonly formatDT = formatDateTime;
   readonly upcomingAlerts = computed(() =>
@@ -359,6 +364,7 @@ export class AppShellComponent {
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      tap(() => this.layout.closeAllOverlays()),
       map((event) => event.urlAfterRedirects),
       startWith(this.router.url)
     ),
@@ -385,6 +391,7 @@ export class AppShellComponent {
         this.layout.openSearch();
       }
     } else if (event.key === 'Escape') {
+      this.confirm.respond(false);
       this.layout.closeAllOverlays();
     }
   }

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DrawingDocument, Note, NoteType } from '../../core/models/domain.model';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -42,13 +43,24 @@ import { DrawingCanvasComponent } from './drawing-canvas.component';
     </div>
 
     @if (filteredNotes().length === 0) {
-      <app-empty-state
-        icon="file-text"
-        title="No notes yet"
-        description="Capture markdown study notes or draw system architecture sketches."
-        actionLabel="Create Note"
-        (action)="openCreate('mixed')"
-      />
+      @if (search().trim()) {
+        <app-empty-state
+          icon="search"
+          title="No matching notes"
+          [description]="noMatchDescription()"
+          actionLabel="Clear Search"
+          [actionIcon]="'x'"
+          (action)="search.set('')"
+        />
+      } @else {
+        <app-empty-state
+          icon="file-text"
+          [title]="showArchived() ? 'No archived notes' : 'No notes yet'"
+          [description]="showArchived() ? 'Archived notes will appear here.' : 'Capture markdown study notes or draw system architecture sketches.'"
+          [actionLabel]="showArchived() ? '' : 'Create Note'"
+          (action)="openCreate('mixed')"
+        />
+      }
     } @else {
       <div [class]="viewMode() === 'grid' ? 'sb-grid-cards' : 'sb-stack'">
         @for (n of filteredNotes(); track n.id) {
@@ -65,8 +77,8 @@ import { DrawingCanvasComponent } from './drawing-canvas.component';
                 <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" [attr.aria-label]="n.is_favorite ? 'Unfavorite' : 'Favorite'" (click)="toggleFavorite(n)">
                   <app-icon name="star" [size]="14" [class.fav-star]="n.is_favorite" />
                 </button>
-                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="toggleArchive(n)"><app-icon name="archive" [size]="14" /></button>
-                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="store.deleteNote(n.id)"><app-icon name="trash" [size]="14" /></button>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" [attr.aria-label]="n.is_archived ? 'Restore note' : 'Archive note'" (click)="toggleArchive(n)"><app-icon name="archive" [size]="14" /></button>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete note" (click)="deleteNote(n)"><app-icon name="trash" [size]="14" /></button>
               </div>
             </div>
             <h3 (click)="openEdit(n)">{{ n.title }}</h3>
@@ -83,51 +95,53 @@ import { DrawingCanvasComponent } from './drawing-canvas.component';
 
     @if (modalOpen()) {
       <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
-        <div class="sb-modal sb-modal--wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-          <div class="sb-modal__header">
+        <div class="sb-modal sb-modal--wide note-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <div class="sb-modal__header note-modal__header">
             <h2>{{ editingId() ? 'Edit Note' : 'New Note' }}</h2>
             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
           </div>
 
-          <form [formGroup]="form" (ngSubmit)="save()" class="sb-form-grid" novalidate>
-            <div class="sb-field sb-form-grid__full">
-              <label for="note-title" class="sb-label">Title</label>
-              <input id="note-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Spring Security Request Flow" />
-              @if (form.controls.title.invalid && submitted()) { <span class="sb-field-error">Title is required.</span> }
-            </div>
-
-            <div class="sb-field">
-              <label for="note-tags" class="sb-label">Tags (comma separated)</label>
-              <input id="note-tags" type="text" formControlName="tags" class="sb-input" placeholder="angular, java, diagram" />
-            </div>
-
-            <div class="sb-field">
-              <label for="note-area" class="sb-label">Area link</label>
-              <select id="note-area" formControlName="area_id" class="sb-select">
-                <option value="">No area</option>
-                @for (a of store.areas(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
-              </select>
-            </div>
-
-            <div class="sb-form-grid__full">
-              <div class="sb-tabs">
-                <button type="button" class="sb-tab" [class.sb-tab--active]="editorTab() === 'write'" (click)="editorTab.set('write')">Write</button>
-                <button type="button" class="sb-tab" [class.sb-tab--active]="editorTab() === 'draw'" (click)="editorTab.set('draw')">Draw</button>
-              </div>
-            </div>
-
-            @if (editorTab() === 'write') {
+          <form [formGroup]="form" (ngSubmit)="save()" class="note-modal__form" novalidate>
+            <div class="note-modal__body sb-form-grid">
               <div class="sb-field sb-form-grid__full">
-                <label for="note-content" class="sb-label">Markdown / Text Content</label>
-                <textarea id="note-content" rows="9" formControlName="content" class="sb-textarea" placeholder="Write notes, interview prep bullets, code snippets..."></textarea>
+                <label for="note-title" class="sb-label">Title</label>
+                <input id="note-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Spring Security Request Flow" />
+                @if (form.controls.title.invalid && submitted()) { <span class="sb-field-error">Title is required.</span> }
               </div>
-            } @else {
-              <div class="sb-form-grid__full">
-                <app-drawing-canvas [initialDoc]="drawingDoc()" (docChange)="onDrawingChange($event)" />
-              </div>
-            }
 
-            <div class="sb-modal__actions sb-form-grid__full">
+              <div class="sb-field">
+                <label for="note-tags" class="sb-label">Tags (comma separated)</label>
+                <input id="note-tags" type="text" formControlName="tags" class="sb-input" placeholder="angular, java, diagram" />
+              </div>
+
+              <div class="sb-field">
+                <label for="note-area" class="sb-label">Area link</label>
+                <select id="note-area" formControlName="area_id" class="sb-select">
+                  <option value="">No area</option>
+                  @for (a of store.areas(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
+                </select>
+              </div>
+
+              <div class="sb-form-grid__full">
+                <div class="sb-tabs">
+                  <button type="button" class="sb-tab" [class.sb-tab--active]="editorTab() === 'write'" (click)="editorTab.set('write')">Write</button>
+                  <button type="button" class="sb-tab" [class.sb-tab--active]="editorTab() === 'draw'" (click)="editorTab.set('draw')">Draw</button>
+                </div>
+              </div>
+
+              @if (editorTab() === 'write') {
+                <div class="sb-field sb-form-grid__full">
+                  <label for="note-content" class="sb-label">Markdown / Text Content</label>
+                  <textarea id="note-content" rows="8" formControlName="content" class="sb-textarea" placeholder="Write notes, interview prep bullets, code snippets..."></textarea>
+                </div>
+              } @else {
+                <div class="sb-form-grid__full">
+                  <app-drawing-canvas [initialDoc]="drawingDoc()" (docChange)="onDrawingChange($event)" />
+                </div>
+              }
+            </div>
+
+            <div class="sb-modal__actions note-modal__actions">
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
               <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Note</button>
             </div>
@@ -146,11 +160,17 @@ import { DrawingCanvasComponent } from './drawing-canvas.component';
       .note-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; white-space: pre-line; }
       .tags-row { display: flex; flex-wrap: wrap; gap: 6px; }
       .fav-star { color: var(--accent); }
+      .note-modal { display: flex; flex-direction: column; max-height: 92vh; overflow: hidden; padding: 0; }
+      .note-modal__header { padding: var(--space-4) var(--space-5); margin-bottom: 0; border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
+      .note-modal__form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+      .note-modal__body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-5); }
+      .note-modal__actions { margin-top: 0; padding: var(--space-3) var(--space-5); flex-shrink: 0; background: var(--bg-card); }
     `
   ]
 })
 export class NotesComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
@@ -180,6 +200,10 @@ export class NotesComponent {
       .filter((n) => !q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q) || n.tags.some((t) => t.toLowerCase().includes(q)))
       .sort((a, b) => Number(b.is_favorite) - Number(a.is_favorite) || b.updated_at.localeCompare(a.updated_at));
   });
+
+  noMatchDescription(): string {
+    return `No notes matched "${this.search().trim()}". Try another keyword or clear your search.`;
+  }
 
   val(event: Event): string { return (event.target as HTMLInputElement).value; }
 
@@ -253,5 +277,15 @@ export class NotesComponent {
 
   async toggleArchive(n: Note): Promise<void> {
     await this.store.updateNote(n.id, { is_archived: !n.is_archived });
+  }
+
+  async deleteNote(n: Note): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete note?',
+      message: `Permanently delete "${n.title}"?`
+    });
+    if (!ok) return;
+    await this.store.deleteNote(n.id);
+    this.toast.info('Note deleted', n.title);
   }
 }

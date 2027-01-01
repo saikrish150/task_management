@@ -119,8 +119,8 @@ const SIZES = [2, 4, 8, 14];
       .swatch { width: 20px; height: 20px; border-radius: 999px; border: 2px solid var(--border-default); }
       .swatch--active { border-color: var(--accent); transform: scale(1.15); }
       .zoom-label { font-size: 0.75rem; min-width: 38px; text-align: center; color: var(--text-secondary); }
-      .canvas-viewport { overflow: hidden; border-radius: var(--radius-sm); border: 1px solid var(--border-default); background: #0f131a; touch-action: none; }
-      .draw-canvas { width: 100%; height: auto; display: block; touch-action: none; cursor: crosshair; }
+      .canvas-viewport { overflow: hidden; border-radius: var(--radius-sm); border: 1px solid var(--border-default); background: #0f131a; touch-action: none; display: flex; justify-content: center; }
+      .draw-canvas { width: auto; max-width: 100%; height: auto; max-height: min(44vh, 380px); display: block; touch-action: none; cursor: crosshair; }
     `
   ]
 })

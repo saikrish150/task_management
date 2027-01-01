@@ -10,6 +10,11 @@ import { authGuard, guestGuard } from './core/guards/auth.guard';
 import { addDays, hashToNotificationId, isOverdueDate, toIsoDate } from './core/utils/date.util';
 import { LoginComponent } from './features/auth/login/login.component';
 import { SignupComponent } from './features/auth/signup/signup.component';
+import { JobsComponent } from './features/jobs/jobs.component';
+import { CalendarComponent } from './features/calendar/calendar.component';
+import { ReviewComponent } from './features/review/review.component';
+import { ConfirmDialogService } from './core/services/confirm-dialog.service';
+import { getStartOfWeek } from './core/utils/date.util';
 import { routes } from './app.routes';
 
 describe('Second Brain — Full Functional Test Suite', () => {
@@ -189,5 +194,86 @@ describe('Second Brain — Full Functional Test Suite', () => {
     expect(isOverdueDate(yesterday, 'done')).toBeFalse();
     expect(hashToNotificationId('abc-123')).toBe(hashToNotificationId('abc-123'));
     expect(hashToNotificationId('abc-123')).toBeGreaterThanOrEqual(0);
+  });
+
+  it('ConfirmDialogService resolves true/false cleanly', async () => {
+    const confirm = TestBed.inject(ConfirmDialogService);
+    const p1 = confirm.ask({ title: 'Delete?', message: 'Sure?' });
+    confirm.respond(true);
+    expect(await p1).toBeTrue();
+
+    const p2 = confirm.ask({ title: 'Delete?', message: 'Sure?' });
+    confirm.respond(false);
+    expect(await p2).toBeFalse();
+  });
+
+  it('snoozeReminder 1h advances cumulatively on repeated snoozes', async () => {
+    const { store } = enableIsolatedStoreMode();
+    const start = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    const r = await store.createReminder({
+      title: 'Test Snooze',
+      note: '',
+      remind_at: start,
+      repeat_rule: 'none',
+      status: 'pending',
+      entity_type: 'standalone',
+      entity_id: null
+    });
+
+    await store.snoozeReminder(r.id, '1h');
+    const firstMs = new Date(store.reminders().find((x) => x.id === r.id)!.snoozed_until!).getTime();
+    await store.snoozeReminder(r.id, '1h');
+    const secondMs = new Date(store.reminders().find((x) => x.id === r.id)!.snoozed_until!).getTime();
+
+    expect(Math.round((secondMs - firstMs) / 60000)).toBe(60);
+  });
+
+  it('JobsComponent validates job_url format and allows empty or http/https URLs', () => {
+    const fix = TestBed.createComponent(JobsComponent);
+    fix.detectChanges();
+    const form = fix.componentInstance.form;
+    form.patchValue({ company: 'Acme', role: 'Dev', job_url: 'not a url' });
+    expect(form.controls.job_url.invalid).toBeTrue();
+
+    form.patchValue({ job_url: 'ftp://bad.example.com' });
+    expect(form.controls.job_url.invalid).toBeTrue();
+
+    form.patchValue({ job_url: 'https://example.com/jobs/1' });
+    expect(form.controls.job_url.valid).toBeTrue();
+
+    form.patchValue({ job_url: '' });
+    expect(form.controls.job_url.valid).toBeTrue();
+  });
+
+  it('CalendarComponent shows inline validation on empty quick-add submit', async () => {
+    const fix = TestBed.createComponent(CalendarComponent);
+    fix.detectChanges();
+    fix.componentInstance.quickTitle.set('   ');
+    await fix.componentInstance.addQuickTask();
+    expect(fix.componentInstance.quickError()).toBe('Enter a task title before adding.');
+  });
+
+  it('ReviewComponent restores saved review for the current week on load', async () => {
+    const { store } = enableIsolatedStoreMode();
+    await store.saveReview({
+      week_start: getStartOfWeek(),
+      checklist: { goals: true },
+      top_outcomes: ['Land interview', 'Finish DSA'],
+      notes: 'Great momentum',
+      applications_count: 5,
+      replies_count: 2,
+      interviews_count: 1
+    });
+    store.loaded.set(true);
+
+    const fix = TestBed.createComponent(ReviewComponent);
+    fix.detectChanges();
+    TestBed.flushEffects();
+
+    expect(fix.componentInstance.checklist()['goals']).toBeTrue();
+    expect(fix.componentInstance.outcome1()).toBe('Land interview');
+    expect(fix.componentInstance.outcome2()).toBe('Finish DSA');
+    expect(fix.componentInstance.notes()).toBe('Great momentum');
+    expect(fix.componentInstance.appsCount()).toBe(5);
   });
 });

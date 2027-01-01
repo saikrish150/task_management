@@ -202,7 +202,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
           align-items: center;
           justify-content: space-between;
           gap: var(--space-2);
-          margin-bottom: var(--space-3);
+          margin-bottom: 10px;
           padding: 0 4px;
         }
 
@@ -260,12 +260,13 @@ import { AppIconComponent } from '../../components/icon/icon.component';
         &__actions {
           display: flex;
           flex-direction: column;
-          gap: 6px;
-          margin-bottom: var(--space-3);
+          gap: 5px;
+          margin-bottom: 10px;
         }
 
         &__capture-btn {
           width: 100%;
+          height: 34px;
         }
 
         &__search-btn {
@@ -273,7 +274,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
           align-items: center;
           gap: var(--space-2);
           width: 100%;
-          height: 36px;
+          height: 32px;
           padding: 0 10px;
           border-radius: var(--radius-sm);
           background: var(--bg-subtle);
@@ -298,35 +299,35 @@ import { AppIconComponent } from '../../components/icon/icon.component';
           overflow-y: auto;
           display: flex;
           flex-direction: column;
-          gap: var(--space-3);
+          gap: 8px;
           padding-right: 2px;
         }
 
         &__group-title {
-          font-size: 0.6875rem;
+          font-size: 0.65rem;
           font-weight: 600;
           text-transform: uppercase;
           letter-spacing: 0.06em;
           color: var(--text-muted);
           padding: 0 10px;
-          margin-bottom: 4px;
+          margin-bottom: 2px;
         }
 
         &__list {
           display: flex;
           flex-direction: column;
-          gap: 2px;
+          gap: 1px;
         }
 
         &__link {
           display: flex;
           align-items: center;
-          gap: var(--space-3);
+          gap: 10px;
           width: 100%;
-          height: 34px;
+          height: 30px;
           padding: 0 10px;
           border-radius: var(--radius-sm);
-          font-size: 0.875rem;
+          font-size: 0.84375rem;
           font-weight: 500;
           color: var(--text-secondary);
           transition: background-color var(--transition-fast), color var(--transition-fast);
@@ -353,12 +354,12 @@ import { AppIconComponent } from '../../components/icon/icon.component';
         }
 
         &__footer {
-          padding-top: var(--space-3);
-          margin-top: var(--space-2);
+          padding-top: 8px;
+          margin-top: 6px;
           border-top: 1px solid var(--border-subtle);
           display: flex;
           flex-direction: column;
-          gap: 4px;
+          gap: 2px;
         }
 
         &__profile {

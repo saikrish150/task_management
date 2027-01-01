@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Habit } from '../../core/models/domain.model';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
 import { getLastNDates, toIsoDate } from '../../core/utils/date.util';
@@ -83,8 +84,8 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
                 <td class="num-col tabular-nums">{{ store.getHabitCompletionRate(h.id, 7) }}%</td>
                 <td>
                   <div class="sb-row-actions">
-                    <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="openEdit(h)"><app-icon name="edit" [size]="14" /></button>
-                    <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="store.deleteHabit(h.id)"><app-icon name="trash" [size]="14" /></button>
+                    <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit habit" (click)="openEdit(h)"><app-icon name="edit" [size]="14" /></button>
+                    <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete habit" (click)="deleteHabit(h)"><app-icon name="trash" [size]="14" /></button>
                   </div>
                 </td>
               </tr>
@@ -151,6 +152,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 })
 export class HabitsComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
@@ -189,6 +191,16 @@ export class HabitsComponent {
     this.submitted.set(false);
     this.form.reset({ title: h.title, description: h.description, reminder_time: h.reminder_time ?? '', area_id: h.area_id ?? '' });
     this.modalOpen.set(true);
+  }
+
+  async deleteHabit(h: Habit): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete habit?',
+      message: `Delete "${h.title}" and all its check-in history?`
+    });
+    if (!ok) return;
+    await this.store.deleteHabit(h.id);
+    this.toast.info('Habit deleted', h.title);
   }
 
   async save(): Promise<void> {

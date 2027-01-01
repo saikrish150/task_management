@@ -69,12 +69,17 @@ interface CalEvent {
 
       <aside class="sb-card sb-card--padded day-panel">
         <div class="sb-section-head">
-          <div><h2>{{ selectedDate() }}</h2><p>{{ selectedEvents().length }} items scheduled</p></div>
+          <div><h2>{{ selectedDate() }}</h2><p>{{ selectedEvents().length }} {{ selectedEvents().length === 1 ? 'item' : 'items' }} scheduled</p></div>
         </div>
 
-        <div class="day-add">
-          <input type="text" class="sb-input" placeholder="Quick add task for this day..." [value]="quickTitle()" (input)="quickTitle.set(val($event))" (keydown.enter)="addQuickTask()" />
-          <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="addQuickTask()">Add</button>
+        <div class="day-add-wrap">
+          <div class="day-add">
+            <input type="text" class="sb-input" placeholder="Quick add task for this day..." [value]="quickTitle()" (input)="onQuickInput($event)" (keydown.enter)="addQuickTask()" />
+            <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="addQuickTask()">Add</button>
+          </div>
+          @if (quickError()) {
+            <span class="sb-field-error">{{ quickError() }}</span>
+          }
         </div>
 
         <div class="sb-stack">
@@ -108,7 +113,8 @@ interface CalEvent {
       .ev-pill--task { background: var(--accent-soft); color: var(--accent-text); }
       .ev-pill--reminder { background: var(--warning-soft); color: var(--warning); }
       .ev-pill--goal { background: var(--info-soft); color: var(--info); }
-      .day-add { display: flex; gap: 8px; margin-bottom: var(--space-4); }
+      .day-add-wrap { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--space-4); }
+      .day-add { display: flex; gap: 8px; }
       .day-ev { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--bg-subtle); font-size: 0.85rem; }
     `
   ]
@@ -124,6 +130,7 @@ export class CalendarComponent {
   readonly cursorDate = signal(new Date());
   readonly selectedDate = signal(this.today);
   readonly quickTitle = signal('');
+  readonly quickError = signal('');
 
   readonly monthLabel = computed(() =>
     new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(this.cursorDate())
@@ -151,6 +158,10 @@ export class CalendarComponent {
   readonly selectedEvents = computed(() => this.eventsFor(this.selectedDate()));
 
   val(event: Event): string { return (event.target as HTMLInputElement).value; }
+  onQuickInput(event: Event): void {
+    this.quickTitle.set(this.val(event));
+    if (this.quickError()) this.quickError.set('');
+  }
   toggleCompleted(event: Event): void { this.showCompleted.set((event.target as HTMLInputElement).checked); }
 
   eventsFor(date: string): CalEvent[] {
@@ -188,7 +199,11 @@ export class CalendarComponent {
 
   async addQuickTask(): Promise<void> {
     const title = this.quickTitle().trim();
-    if (!title) return;
+    if (!title) {
+      this.quickError.set('Enter a task title before adding.');
+      return;
+    }
+    this.quickError.set('');
     await this.store.createTask({
       sub_goal_id: null,
       project_id: null,

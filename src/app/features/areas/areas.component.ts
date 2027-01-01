@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Area } from '../../core/models/domain.model';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
@@ -37,16 +38,20 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
               <span class="area-dot" [style.background]="area.color"></span>
               <a [routerLink]="['/areas', area.id]" class="area-card__title"><strong>{{ area.name }}</strong></a>
               <div class="sb-row-actions">
-                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="openEdit(area)"><app-icon name="edit" [size]="14" /></button>
-                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="store.deleteArea(area.id)"><app-icon name="trash" [size]="14" /></button>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit area" (click)="openEdit(area)"><app-icon name="edit" [size]="14" /></button>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete area" (click)="deleteArea(area)"><app-icon name="trash" [size]="14" /></button>
               </div>
             </div>
             <p class="sb-muted">{{ area.description || 'No description yet.' }}</p>
             <div class="area-card__stats">
-              <span class="sb-badge sb-badge--neutral">{{ countGoals(area.id) }} goals</span>
-              <span class="sb-badge sb-badge--neutral">{{ countProjects(area.id) }} projects</span>
-              <span class="sb-badge sb-badge--neutral">{{ countTasks(area.id) }} tasks</span>
-              <span class="sb-badge sb-badge--neutral">{{ countNotes(area.id) }} notes</span>
+              @let gc = countGoals(area.id);
+              @let pc = countProjects(area.id);
+              @let tc = countTasks(area.id);
+              @let nc = countNotes(area.id);
+              <span class="sb-badge sb-badge--neutral">{{ gc }} {{ gc === 1 ? 'goal' : 'goals' }}</span>
+              <span class="sb-badge sb-badge--neutral">{{ pc }} {{ pc === 1 ? 'project' : 'projects' }}</span>
+              <span class="sb-badge sb-badge--neutral">{{ tc }} {{ tc === 1 ? 'task' : 'tasks' }}</span>
+              <span class="sb-badge sb-badge--neutral">{{ nc }} {{ nc === 1 ? 'note' : 'notes' }}</span>
             </div>
             <a [routerLink]="['/areas', area.id]" class="sb-btn sb-btn--secondary sb-btn--sm">Open Area</a>
           </article>
@@ -97,6 +102,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 })
 export class AreasComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
@@ -127,6 +133,16 @@ export class AreasComponent {
     this.submitted.set(false);
     this.form.reset({ name: a.name, description: a.description, color: a.color });
     this.modalOpen.set(true);
+  }
+
+  async deleteArea(area: Area): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete area?',
+      message: `Delete "${area.name}"? Linked goals, projects, tasks, and notes will be kept without an area.`
+    });
+    if (!ok) return;
+    await this.store.deleteArea(area.id);
+    this.toast.info('Area deleted', area.name);
   }
 
   async save(): Promise<void> {

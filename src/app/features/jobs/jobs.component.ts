@@ -1,12 +1,26 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { JobApplication, JobStatus } from '../../core/models/domain.model';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatShortDate, isOverdueDate, toIsoDate } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
+
+function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | null {
+  const raw = String(control.value ?? '').trim();
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? null : { invalidUrl: true };
+  } catch {
+    return { invalidUrl: true };
+  }
+}
 
 @Component({
   selector: 'app-jobs',
@@ -64,15 +78,15 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
                     Follow-up: {{ formatDate(app.follow_up_date) }}
                   </span>
                 }
-                @if (app.job_url) {
+                @if (isValidHttpUrl(app.job_url)) {
                   <a [href]="app.job_url" target="_blank" rel="noopener noreferrer" class="sb-section-link">Posting <app-icon name="external-link" [size]="12" /></a>
                 }
               </div>
               @if (app.notes) { <p class="sb-muted">{{ app.notes }}</p> }
             </div>
             <div class="sb-row-actions">
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="openEdit(app)"><app-icon name="edit" [size]="15" /></button>
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="store.deleteJobApplication(app.id)"><app-icon name="trash" [size]="15" /></button>
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit application" (click)="openEdit(app)"><app-icon name="edit" [size]="15" /></button>
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete application" (click)="deleteApplication(app)"><app-icon name="trash" [size]="15" /></button>
             </div>
           </article>
         }
@@ -121,6 +135,9 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
             <div class="sb-field sb-form-grid__full">
               <label for="job-url" class="sb-label">Job posting URL</label>
               <input id="job-url" type="url" formControlName="job_url" class="sb-input" placeholder="https://..." />
+              @if (form.controls.job_url.invalid && (form.controls.job_url.touched || submitted())) {
+                <span class="sb-field-error">Enter a valid URL starting with http:// or https://</span>
+              }
             </div>
             <div class="sb-field sb-form-grid__full">
               <label for="job-notes" class="sb-label">Notes</label>
@@ -149,6 +166,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 })
 export class JobsComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
@@ -179,11 +197,31 @@ export class JobsComponent {
     status: ['applied' as JobStatus],
     applied_date: [toIsoDate(), Validators.required],
     follow_up_date: [''],
-    job_url: [''],
+    job_url: ['', [optionalHttpUrlValidator]],
     notes: ['']
   });
 
   formatDate = formatShortDate;
+
+  isValidHttpUrl(value: string): boolean {
+    if (!value.trim()) return false;
+    try {
+      const parsed = new URL(value.trim());
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  async deleteApplication(app: JobApplication): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete application?',
+      message: `Delete your application for "${app.role}" at "${app.company}"?`
+    });
+    if (!ok) return;
+    await this.store.deleteJobApplication(app.id);
+    this.toast.info('Application deleted', app.company);
+  }
 
   isFollowUpSoon(date: string | null, status: JobStatus): boolean {
     if (!date || status === 'rejected' || status === 'offer') return false;

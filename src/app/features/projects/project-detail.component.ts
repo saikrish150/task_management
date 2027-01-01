@@ -1,27 +1,42 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
+import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader/skeleton-loader.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-project-detail',
   standalone: true,
-  imports: [RouterLink, PageHeaderComponent, EmptyStateComponent, AppIconComponent],
+  imports: [RouterLink, PageHeaderComponent, EmptyStateComponent, SkeletonLoaderComponent, AppIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (!project()) {
+    @if (!store.loaded() || (store.loading() && !project())) {
+      <app-skeleton-loader variant="card" [count]="2" />
+    } @else if (!project()) {
       <app-empty-state icon="folder-kanban" title="Project not found" description="It may have been deleted." actionLabel="All Projects" (action)="back()" />
     } @else {
       @let p = project()!;
       @let prog = store.getProjectProgress(p.id);
       <app-page-header [title]="p.title" [subtitle]="p.description || 'Linked tasks and delivery progress.'" backRoute="/projects" backLabel="All Projects">
-        <a actions routerLink="/tasks" class="sb-btn sb-btn--secondary sb-btn--sm">Manage Tasks</a>
+        <div actions class="sb-row-actions">
+          <a routerLink="/tasks" class="sb-btn sb-btn--secondary sb-btn--sm">Manage Tasks</a>
+          <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="toggleArchive()">
+            <app-icon name="archive" [size]="14" />
+            <span>{{ p.is_archived ? 'Restore' : 'Archive' }}</span>
+          </button>
+          <button type="button" class="sb-btn sb-btn--danger sb-btn--sm" (click)="deleteProject()">
+            <app-icon name="trash" [size]="14" />
+            <span>Delete</span>
+          </button>
+        </div>
       </app-page-header>
       <section class="sb-card sb-card--padded" style="margin-bottom: var(--space-4)">
         <div class="sb-section-head">
-          <div><h2>Progress</h2><p class="tabular-nums">{{ prog.completed }} / {{ prog.total }} tasks complete ({{ prog.pct }}%)</p></div>
+          <div><h2>Progress</h2><p class="tabular-nums">{{ prog.completed }} / {{ prog.total }} {{ prog.total === 1 ? 'task' : 'tasks' }} complete ({{ prog.pct }}%)</p></div>
           <span class="sb-badge sb-badge--accent">{{ p.status.replace('_', ' ') }}</span>
         </div>
         <div class="sb-progress"><div class="sb-progress__fill" [style.width.%]="prog.pct"></div></div>
@@ -47,6 +62,8 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 export class ProjectDetailComponent {
   readonly id = input.required<string>();
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   readonly project = computed(() => this.store.projects().find((p) => p.id === this.id()) ?? null);
@@ -54,4 +71,24 @@ export class ProjectDetailComponent {
 
   back(): void { void this.router.navigateByUrl('/projects'); }
   goTasks(): void { void this.router.navigateByUrl('/tasks'); }
+
+  async toggleArchive(): Promise<void> {
+    const p = this.project();
+    if (!p) return;
+    await this.store.updateProject(p.id, { is_archived: !p.is_archived });
+    this.toast.info(p.is_archived ? 'Project restored' : 'Project archived', p.title);
+  }
+
+  async deleteProject(): Promise<void> {
+    const p = this.project();
+    if (!p) return;
+    const ok = await this.confirm.ask({
+      title: 'Delete project permanently?',
+      message: `Permanently delete "${p.title}"? Linked tasks will remain as standalone tasks.`
+    });
+    if (!ok) return;
+    await this.store.deleteProject(p.id);
+    this.toast.info('Project deleted', p.title);
+    await this.router.navigateByUrl('/projects');
+  }
 }

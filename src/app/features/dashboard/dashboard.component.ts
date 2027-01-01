@@ -72,7 +72,7 @@ interface QuickAction {
           <a routerLink="/habits" class="stat-card sb-card sb-card--padded sb-card--interactive">
             <div class="stat-card__head"><span>Habit Completion</span><app-icon name="flame" [size]="16" /></div>
             <strong class="tabular-nums">{{ store.todayHabitCompletionPct() }}%</strong>
-            <small>{{ activeHabits().length }} active habits</small>
+            <small>{{ activeHabits().length }} active {{ activeHabits().length === 1 ? 'habit' : 'habits' }}</small>
           </a>
           <a routerLink="/projects" class="stat-card sb-card sb-card--padded sb-card--interactive">
             <div class="stat-card__head"><span>Active Projects</span><app-icon name="folder-kanban" [size]="16" /></div>
@@ -178,7 +178,7 @@ interface QuickAction {
                 @for (r of upcomingReminders(); track r.id) {
                   <div class="dash-row">
                     <app-icon name="bell" [size]="15" />
-                    <div class="dash-row__main"><strong>{{ r.title }}</strong><small class="sb-muted">{{ formatDT(r.remind_at) }}</small></div>
+                    <div class="dash-row__main"><strong>{{ r.title }}</strong><small class="sb-muted">{{ formatDT(r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at) }}</small></div>
                     <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="store.completeReminder(r.id)">Done</button>
                   </div>
                 }

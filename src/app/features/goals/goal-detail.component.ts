@@ -3,11 +3,13 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { SubGoal, Task, TaskPriority } from '../../core/models/domain.model';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader/skeleton-loader.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
@@ -19,11 +21,14 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
     CdkDrag,
     PageHeaderComponent,
     EmptyStateComponent,
+    SkeletonLoaderComponent,
     AppIconComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (!goal()) {
+    @if (!store.loaded() || (store.loading() && !goal())) {
+      <app-skeleton-loader variant="card" [count]="3" />
+    } @else if (!goal()) {
       <app-empty-state
         icon="target"
         title="Goal not found"
@@ -209,7 +214,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
                           >
                             <app-icon name="arrow-down" [size]="14" />
                           </button>
-                          <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete task" (click)="store.deleteTask(task.id)">
+                          <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete task" (click)="deleteTask(task)">
                             <app-icon name="trash" [size]="14" />
                           </button>
                         </div>
@@ -417,6 +422,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 export class GoalDetailComponent {
   readonly id = input.required<string>();
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -518,8 +524,24 @@ export class GoalDetailComponent {
   }
 
   async deleteSubGoal(sub: SubGoal): Promise<void> {
+    const taskCount = this.tasksFor(sub.id).length;
+    const ok = await this.confirm.ask({
+      title: 'Delete sub-goal?',
+      message: `Delete "${sub.title}"${taskCount ? ` and its ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}` : ''}? This cannot be undone.`
+    });
+    if (!ok) return;
     await this.store.deleteSubGoal(sub.id);
     this.toast.info('Sub-goal removed', sub.title);
+  }
+
+  async deleteTask(task: Task): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete task?',
+      message: `Delete "${task.title}"? This cannot be undone.`
+    });
+    if (!ok) return;
+    await this.store.deleteTask(task.id);
+    this.toast.info('Task deleted', task.title);
   }
 
   openTaskCreate(subGoalId: string): void {
@@ -568,6 +590,12 @@ export class GoalDetailComponent {
     if (!g) {
       return;
     }
+    const prog = this.store.getGoalProgress(g.id);
+    const ok = await this.confirm.ask({
+      title: 'Delete goal?',
+      message: `Delete "${g.title}" along with ${prog.subGoalCount} ${prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals'} and ${prog.total} ${prog.total === 1 ? 'task' : 'tasks'}? This cannot be undone.`
+    });
+    if (!ok) return;
     await this.store.deleteGoal(g.id);
     this.toast.info('Goal deleted', g.title);
     await this.router.navigateByUrl('/goals');

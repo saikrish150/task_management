@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Task, TaskPriority, TaskStatus } from '../../core/models/domain.model';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatShortDate, isOverdueDate, toIsoDate } from '../../core/utils/date.util';
@@ -141,7 +142,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                   </span>
                 }
                 @if (checklist.length > 0) {
-                  <span class="sb-muted tabular-nums">{{ doneChecks }}/{{ checklist.length }} subtasks</span>
+                  <span class="sb-muted tabular-nums">{{ doneChecks }}/{{ checklist.length }} {{ checklist.length === 1 ? 'subtask' : 'subtasks' }}</span>
                 }
                 @if (getProjectName(task.project_id); as proj) {
                   <span class="sb-badge sb-badge--accent">{{ proj }}</span>
@@ -310,6 +311,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
 })
 export class TasksComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
@@ -495,6 +497,11 @@ export class TasksComponent {
   }
 
   async deleteTask(task: Task): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete task?',
+      message: `Delete "${task.title}"? This cannot be undone.`
+    });
+    if (!ok) return;
     await this.store.deleteTask(task.id);
     this.toast.info('Task deleted', task.title);
   }

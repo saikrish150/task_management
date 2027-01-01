@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Reminder, ReminderEntityType, RepeatRule } from '../../core/models/domain.model';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -85,7 +86,7 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit reminder" (click)="openEdit(r)">
                 <app-icon name="edit" [size]="15" />
               </button>
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete reminder" (click)="store.deleteReminder(r.id)">
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete reminder" (click)="deleteReminder(r)">
                 <app-icon name="trash" [size]="15" />
               </button>
             </div>
@@ -164,6 +165,7 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
 export class RemindersComponent {
   readonly store = inject(SecondBrainStore);
   readonly notifications = inject(NotificationService);
+  private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
@@ -226,14 +228,25 @@ export class RemindersComponent {
   openEdit(r: Reminder): void {
     this.editingId.set(r.id);
     this.submitted.set(false);
+    const effectiveIso = r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
     this.form.reset({
       title: r.title,
       note: r.note,
-      remind_at: toLocalDateTimeInput(r.remind_at),
+      remind_at: toLocalDateTimeInput(effectiveIso),
       repeat_rule: r.repeat_rule,
       entity_type: r.entity_type
     });
     this.modalOpen.set(true);
+  }
+
+  async deleteReminder(r: Reminder): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete reminder?',
+      message: `Delete reminder "${r.title}"?`
+    });
+    if (!ok) return;
+    await this.store.deleteReminder(r.id);
+    this.toast.info('Reminder deleted', r.title);
   }
 
   async save(): Promise<void> {

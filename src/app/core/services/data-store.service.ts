@@ -771,10 +771,17 @@ export class SecondBrainStore {
   }
 
   async snoozeReminder(id: string, mode: '1h' | 'tomorrow'): Promise<void> {
-    const nextDate = new Date();
+    const existing = this.reminders().find((r) => r.id === id);
+    let nextDate: Date;
     if (mode === '1h') {
-      nextDate.setHours(nextDate.getHours() + 1);
+      const currentIso =
+        existing?.status === 'snoozed' && existing.snoozed_until
+          ? existing.snoozed_until
+          : existing?.remind_at;
+      const baseMs = Math.max(Date.now(), currentIso ? new Date(currentIso).getTime() || 0 : 0);
+      nextDate = new Date(baseMs + 60 * 60 * 1000);
     } else {
+      nextDate = new Date();
       nextDate.setDate(nextDate.getDate() + 1);
       nextDate.setHours(9, 0, 0, 0);
     }

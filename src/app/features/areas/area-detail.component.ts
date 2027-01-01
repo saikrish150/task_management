@@ -3,14 +3,17 @@ import { Router, RouterLink } from '@angular/router';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader/skeleton-loader.component';
 
 @Component({
   selector: 'app-area-detail',
   standalone: true,
-  imports: [RouterLink, PageHeaderComponent, EmptyStateComponent],
+  imports: [RouterLink, PageHeaderComponent, EmptyStateComponent, SkeletonLoaderComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (!area()) {
+    @if (!store.loaded() || (store.loading() && !area())) {
+      <app-skeleton-loader variant="card" [count]="2" />
+    } @else if (!area()) {
       <app-empty-state icon="layers" title="Area not found" description="Return to all areas." actionLabel="All Areas" (action)="back()" />
     } @else {
       @let a = area()!;

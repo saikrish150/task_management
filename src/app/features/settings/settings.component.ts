@@ -153,7 +153,7 @@ export class SettingsComponent {
 
   constructor() {
     effect(() => {
-      const name = this.auth.profile()?.full_name ?? this.auth.displayName();
+      const name = this.auth.profile()?.full_name?.trim() || this.auth.displayName();
       if (name && !this.profileForm.dirty) {
         this.profileForm.patchValue({ fullName: name }, { emitEvent: false });
       }
