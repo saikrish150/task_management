@@ -52,12 +52,21 @@ public class SecondBrainNotificationPlugin extends Plugin {
         String title = call.getString("title", "Second Brain Reminder");
         String body = call.getString("body", "Scheduled reminder is due.");
         Long triggerAtMs = call.getLong("triggerAtMs", 0L);
+        Long repeatIntervalMs = call.getLong("repeatIntervalMs", 0L);
 
         if (id == null || reminderId == null || reminderId.isEmpty() || triggerAtMs == null || triggerAtMs <= 0L) {
             call.reject("Missing required notification scheduling fields.");
             return;
         }
-        ReminderNotificationHelper.scheduleAlarm(getContext(), id, reminderId, title, body, triggerAtMs);
+        ReminderNotificationHelper.scheduleAlarm(
+            getContext(),
+            id,
+            reminderId,
+            title,
+            body,
+            triggerAtMs,
+            repeatIntervalMs != null ? repeatIntervalMs : 0L
+        );
         call.resolve();
     }
 
@@ -76,12 +85,14 @@ public class SecondBrainNotificationPlugin extends Plugin {
         String reminderId = call.getString("reminderId", "test-reminder");
         String title = call.getString("title", "Second Brain Reminder");
         String body = call.getString("body", "Tap +1h, +2h, +1d, or Done.");
+        Long repeatIntervalMs = call.getLong("repeatIntervalMs", 0L);
         ReminderNotificationHelper.showNotification(
             getContext(),
             id != null ? id : 1001,
             reminderId,
             title,
-            body
+            body,
+            repeatIntervalMs != null ? repeatIntervalMs : 0L
         );
         call.resolve();
     }

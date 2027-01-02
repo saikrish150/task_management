@@ -181,6 +181,9 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                           <h3 class="sb-task-kcard__title" [class.sb-done-text]="task.status === 'done'" (click)="openEdit(task)">{{ task.title }}</h3>
                         </div>
                         <div class="sb-task-kcard__meta">
+                          @if (overdue) {
+                            <span class="sb-badge sb-badge--danger">Overdue</span>
+                          }
                           @if (bc.goalTitle && bc.subGoalTitle) {
                             <a class="sb-badge sb-badge--neutral" [routerLink]="['/goals', bc.goalId]" (click)="$event.stopPropagation()">
                               {{ bc.subGoalTitle }}
@@ -263,6 +266,9 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                   <div class="task-item__main" (click)="openEdit(task)">
                     <h3 [class.sb-done-text]="task.status === 'done'">{{ task.title }}</h3>
                     <div class="task-item__meta">
+                      @if (overdue) {
+                        <span class="sb-badge sb-badge--danger">Overdue</span>
+                      }
                       @if (bc.goalTitle && bc.subGoalTitle) {
                         <a class="sb-badge sb-badge--neutral" [routerLink]="['/goals', bc.goalId]" (click)="$event.stopPropagation()">
                           {{ bc.goalTitle }} → {{ bc.subGoalTitle }}

@@ -40,6 +40,25 @@ export function isInCurrentMonth(dateStr: string | null, status?: string): boole
   return dateStr.slice(0, 7) === toIsoDate().slice(0, 7);
 }
 
+export function getNextWeekRange(date: Date = new Date()): { start: string; end: string; label: string } {
+  const start = addDays(getStartOfWeek(date), 7);
+  const end = addDays(start, 6);
+  const fmt = (iso: string) => {
+    const d = new Date(`${iso}T00:00:00`);
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(d);
+  };
+  return { start, end, label: `${fmt(start)} – ${fmt(end)}` };
+}
+
+export function isInNextWeek(dateStr: string | null, status?: string): boolean {
+  if (!dateStr || status === 'done' || status === 'completed') {
+    return false;
+  }
+  const { start, end } = getNextWeekRange();
+  const iso = dateStr.slice(0, 10);
+  return iso >= start && iso <= end;
+}
+
 export function getLastNDates(count: number, end: Date = new Date()): string[] {
   const dates: string[] = [];
   for (let i = count - 1; i >= 0; i--) {

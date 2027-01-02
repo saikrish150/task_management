@@ -11,7 +11,9 @@ import {
   formatDateTime,
   formatShortDate,
   getLastNDates,
+  getNextWeekRange,
   getStartOfWeek,
+  isInNextWeek,
   isOverdueDate,
   toIsoDate
 } from '../../core/utils/date.util';
@@ -58,6 +60,44 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
           </div>
           <h1 class="dash-hero__title">{{ greeting() }}, {{ auth.displayName() }}</h1>
         </div>
+
+        <div class="hero-stats-strip" aria-label="Workspace overview statistics">
+          <button
+            type="button"
+            class="hero-stat"
+            [class.hero-stat--danger]="overdueTasks().length > 0"
+            (click)="taskTab.set('overdue')"
+          >
+            <span class="hero-stat__lbl">Overdue</span>
+            <strong class="hero-stat__val tabular-nums" [class.hero-stat__val--red]="overdueTasks().length > 0">{{ overdueTasks().length }}</strong>
+            <span class="hero-stat__sub">{{ overdueTasks().length > 0 ? '3h alerts on' : 'All clear' }}</span>
+          </button>
+
+          <button type="button" class="hero-stat" (click)="taskTab.set('today')">
+            <span class="hero-stat__lbl">Due Today</span>
+            <strong class="hero-stat__val hero-stat__val--gold tabular-nums">{{ todayTasksList().length }}</strong>
+            <span class="hero-stat__sub tabular-nums">{{ upcomingAndInboxTasks().length }} next wk</span>
+          </button>
+
+          <a routerLink="/tasks" class="hero-stat">
+            <span class="hero-stat__lbl">Done Today</span>
+            <strong class="hero-stat__val tabular-nums">{{ store.tasksDoneTodayCount() }}</strong>
+            <span class="hero-stat__sub tabular-nums">{{ allTasksDonePct() }}% total</span>
+          </a>
+
+          <a routerLink="/habits" class="hero-stat">
+            <span class="hero-stat__lbl">Habits</span>
+            <strong class="hero-stat__val hero-stat__val--gold tabular-nums">{{ doneHabitsToday() }}/{{ activeHabits().length }}</strong>
+            <span class="hero-stat__sub tabular-nums">{{ store.todayHabitCompletionPct() }}% today</span>
+          </a>
+
+          <a routerLink="/goals" class="hero-stat">
+            <span class="hero-stat__lbl">Goals</span>
+            <strong class="hero-stat__val hero-stat__val--gold tabular-nums">{{ overallGoalPct() }}%</strong>
+            <div class="hero-stat__bar"><span [style.width.%]="overallGoalPct()"></span></div>
+          </a>
+        </div>
+
         <div class="sb-row-actions">
           @if (!store.hasAnyData()) {
             <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="store.loadSampleData()">
@@ -128,13 +168,13 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
 
               @if (taskSections().length === 0) {
                 <p class="sb-muted">
-                  {{ taskTab() === 'overdue' ? 'No overdue tasks — nicely caught up!' : taskTab() === 'upcoming' ? 'No upcoming or inbox tasks.' : taskTab() === 'today' ? 'Clear schedule for today.' : 'No open tasks right now. Tap "Add Task" to capture one.' }}
+                  {{ taskTab() === 'overdue' ? 'No overdue tasks — nicely caught up!' : taskTab() === 'upcoming' ? 'No tasks due next week (' + nextWeekRange.label + ').' : taskTab() === 'today' ? 'Clear schedule for today.' : 'No open tasks right now. Tap "Add Task" to capture one.' }}
                 </p>
               } @else {
                 @for (sec of taskSections(); track sec.id) {
                   <div class="sb-group-bar">
                     <div class="sb-group-bar__left" [class.sb-group-bar__left--overdue]="sec.id === 'overdue'">
-                      <span>{{ sec.label }}</span>
+                      <span>{{ sec.label }}@if (sec.id === 'upcoming') { · {{ nextWeekRange.label }}}</span>
                       <span class="sb-group-bar__count tabular-nums" [class.sb-group-bar__count--red]="sec.id === 'overdue'">{{ sec.tasks.length }}</span>
                     </div>
                   </div>
@@ -158,6 +198,9 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                             <span class="sb-breadcrumb">{{ bc.goalTitle }} → {{ bc.subGoalTitle }}</span>
                           }
                         </div>
+                        @if (overdue) {
+                          <span class="sb-badge sb-badge--danger">Overdue</span>
+                        }
                         <span
                           class="sb-badge"
                           [class.sb-badge--danger]="t.priority === 'high'"
@@ -492,11 +535,12 @@ export class DashboardComponent {
       .tasks()
       .filter((t) => t.due_date === this.todayIso && t.status !== 'done' && !isOverdueDate(t.due_date, t.status, t.due_time))
   );
+  readonly nextWeekRange = getNextWeekRange();
   readonly upcomingAndInboxTasks = computed(() =>
     this.store
       .tasks()
-      .filter((t) => t.status !== 'done' && (!t.due_date || t.due_date > this.todayIso))
-      .sort((a, b) => (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31'))
+      .filter((t) => isInNextWeek(t.due_date, t.status))
+      .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
   );
   readonly overdueTasks = computed(() =>
     this.store

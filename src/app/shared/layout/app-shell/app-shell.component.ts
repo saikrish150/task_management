@@ -84,17 +84,34 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
                 (click)="layout.toggleNotifications()"
               >
                 <app-icon name="bell" [size]="19" [strokeWidth]="1.65" />
-                @if (store.activeRemindersCount() > 0) {
+                @if (store.alertBadgeCount() > 0) {
                   @if (layout.isNativeApp()) {
-                    <span class="topbar__notif-dot" aria-label="Pending reminders"></span>
+                    <span class="topbar__notif-dot" [style.background]="store.overdueTasksCount() > 0 ? 'var(--red)' : 'var(--gold-metallic)'" aria-label="Pending alerts"></span>
                   } @else {
-                    <span class="topbar__notif-badge tabular-nums">{{ store.activeRemindersCount() }}</span>
+                    <span class="topbar__notif-badge tabular-nums">{{ store.alertBadgeCount() }}</span>
                   }
                 }
               </button>
 
               @if (layout.notificationsOpen()) {
                 <div class="notif-popover" role="dialog" aria-label="Notification center">
+                  @if (store.overdueTasksList().length > 0) {
+                    <div class="notif-popover__header" style="margin-bottom:6px">
+                      <strong class="sb-overdue">Overdue Tasks (3h alerts)</strong>
+                      <a routerLink="/tasks" class="sb-section-link" (click)="layout.closeNotifications()">View</a>
+                    </div>
+                    <div class="notif-list" style="margin-bottom:12px">
+                      @for (t of store.overdueTasksList().slice(0, 4); track t.id) {
+                        <div class="notif-item sb-row-overdue">
+                          <div class="notif-item__meta">
+                            <strong>{{ t.title }}</strong>
+                            <small class="notif-item__time sb-overdue">Overdue · {{ t.due_date }}{{ t.due_time ? ' · ' + t.due_time.slice(0, 5) : '' }}</small>
+                          </div>
+                          <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="store.toggleTaskDone(t.id)">Done</button>
+                        </div>
+                      }
+                    </div>
+                  }
                   <div class="notif-popover__header">
                     <strong>Reminders</strong>
                     <a routerLink="/reminders" class="sb-section-link" (click)="layout.closeNotifications()">Open all</a>

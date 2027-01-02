@@ -25,6 +25,7 @@ import {
   addDays,
   downloadTextFile,
   getLastNDates,
+  isOverdueDate,
   makeId,
   toIsoDate
 } from '../utils/date.util';
@@ -119,6 +120,14 @@ export class SecondBrainStore {
     }).length;
   });
 
+  readonly overdueTasksList = computed(() =>
+    this.tasks().filter((t) => isOverdueDate(t.due_date, t.status, t.due_time))
+  );
+
+  readonly overdueTasksCount = computed(() => this.overdueTasksList().length);
+
+  readonly alertBadgeCount = computed(() => this.activeRemindersCount() + this.overdueTasksCount());
+
   readonly todayTasks = computed(() => {
     const today = toIsoDate();
     return this.tasks().filter((t) => t.due_date === today && t.status !== 'done');
@@ -177,6 +186,13 @@ export class SecondBrainStore {
         this.loadedUserId = uid;
         void this.loadAll();
       }
+    });
+    effect(() => {
+      if (!this.loaded()) {
+        return;
+      }
+      const currentTasks = this.tasks();
+      void this.notifications.syncAllNativeOverdueTasks(currentTasks);
     });
   }
 
@@ -248,8 +264,9 @@ export class SecondBrainStore {
 
       this.loaded.set(true);
       await this.notifications.drainPendingNativeActions();
-      this.notifications.startPolling(() => this.reminders());
+      this.notifications.startPolling(() => this.reminders(), () => this.tasks());
       void this.notifications.syncAllNativeReminders(this.reminders());
+      void this.notifications.syncAllNativeOverdueTasks(this.tasks());
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : 'Failed to load workspace data.');
     } finally {
@@ -526,6 +543,7 @@ export class SecondBrainStore {
     await this.deleteRow('tasks', id);
     this.tasks.update((list) => list.filter((t) => t.id !== id));
     this.checklistItems.update((list) => list.filter((c) => c.task_id !== id));
+    void this.notifications.clearNativeOverdueTask(id);
     if (prev?.sub_goal_id) {
       await this.syncSubGoalRollup(prev.sub_goal_id);
     }
@@ -802,6 +820,25 @@ export class SecondBrainStore {
     action: 'snooze_1h' | 'snooze_2h' | 'snooze_1d' | 'complete';
     nextTriggerMs: number;
   }): Promise<void> {
+    if (event.reminderId.startsWith('overdue:')) {
+      const taskId = event.reminderId.slice('overdue:'.length);
+      const task = this.tasks().find((t) => t.id === taskId);
+      if (!task) {
+        return;
+      }
+      if (event.action === 'complete') {
+        if (task.status !== 'done') {
+          await this.toggleTaskDone(taskId);
+        }
+        void this.notifications.clearNativeOverdueTask(taskId);
+        this.toast.success('Overdue task completed', task.title);
+      } else {
+        const label = event.action === 'snooze_2h' ? '+2 hours' : event.action === 'snooze_1d' ? '+1 day' : '+1 hour';
+        this.toast.info(`Overdue alert snoozed ${label}`, task.title);
+      }
+      return;
+    }
+
     const exists = this.reminders().some((r) => r.id === event.reminderId);
     if (!exists) {
       return;

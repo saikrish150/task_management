@@ -25,6 +25,7 @@ public class ReminderActionReceiver extends BroadcastReceiver {
         String title = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE);
         String body = intent.getStringExtra(ReminderNotificationHelper.EXTRA_BODY);
         String userAction = intent.getStringExtra(ReminderNotificationHelper.EXTRA_USER_ACTION);
+        long repeatIntervalMs = intent.getLongExtra(ReminderNotificationHelper.EXTRA_REPEAT_MS, 0L);
 
         if (reminderId == null || reminderId.isEmpty() || userAction == null) {
             return;
@@ -55,7 +56,8 @@ public class ReminderActionReceiver extends BroadcastReceiver {
                 reminderId,
                 title,
                 body,
-                nextTriggerMs
+                nextTriggerMs,
+                repeatIntervalMs
             );
         }
 

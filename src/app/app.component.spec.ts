@@ -4,10 +4,11 @@ import { AppComponent } from './app.component';
 import { ThemeService } from './core/services/theme.service';
 import { ToastService } from './core/services/toast.service';
 import { LayoutService } from './core/services/layout.service';
+import { NotificationService } from './core/services/notification.service';
 import { AuthService } from './core/services/auth.service';
 import { SecondBrainStore } from './core/services/data-store.service';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
-import { addDays, hashToNotificationId, isInCurrentMonth, isInCurrentWeek, isOverdueDate, makeId, toIsoDate } from './core/utils/date.util';
+import { addDays, getNextWeekRange, hashToNotificationId, isInCurrentMonth, isInCurrentWeek, isInNextWeek, isOverdueDate, makeId, toIsoDate } from './core/utils/date.util';
 import { LoginComponent } from './features/auth/login/login.component';
 import { SignupComponent } from './features/auth/signup/signup.component';
 import { JobsComponent } from './features/jobs/jobs.component';
@@ -427,26 +428,49 @@ describe('Second Brain — Full Functional Test Suite', () => {
     expect(NAV_SECTIONS.some((s) => s.title === 'Career & System')).toBeFalse();
   });
 
-  it('Home defaults to grouped Tasks view ordered Overdue -> Today -> Upcoming / Inbox', async () => {
+  it('Home defaults to grouped Tasks view ordered Overdue -> Today -> Upcoming / Inbox (next week only)', async () => {
     const layout = TestBed.inject(LayoutService);
     const { store } = enableIsolatedStoreMode();
     store.loaded.set(true);
+    const nextWeekDay = addDays(getNextWeekRange().start, 2);
+    const farFutureDay = addDays(getNextWeekRange().end, 14);
     await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Late task', description: '', status: 'planned', priority: 'high', due_date: addDays(toIsoDate(), -2), due_time: null });
     await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Today task', description: '', status: 'planned', priority: 'medium', due_date: toIsoDate(), due_time: null });
-    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Inbox task', description: '', status: 'inbox', priority: 'low', due_date: null, due_time: null });
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Next week task', description: '', status: 'planned', priority: 'low', due_date: nextWeekDay, due_time: null });
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Far future task', description: '', status: 'planned', priority: 'low', due_date: farFutureDay, due_time: null });
+
+    expect(isInNextWeek(nextWeekDay, 'planned')).toBeTrue();
+    expect(isInNextWeek(farFutureDay, 'planned')).toBeFalse();
 
     layout.isNativeApp.set(false);
     const webFix = TestBed.createComponent(DashboardComponent);
     webFix.detectChanges();
     expect(webFix.componentInstance.taskTab()).toBe('all');
     expect(webFix.componentInstance.taskSections().map((s) => s.label)).toEqual(['Overdue', 'Today', 'Upcoming / Inbox']);
+    expect(webFix.componentInstance.upcomingAndInboxTasks().map((t) => t.title)).toEqual(['Next week task']);
+    expect(webFix.nativeElement.querySelector('.hero-stats-strip')).toBeTruthy();
 
     layout.isNativeApp.set(true);
     const appFix = TestBed.createComponent(DashboardComponent);
     appFix.detectChanges();
     const text = appFix.nativeElement.textContent as string;
     expect(text.indexOf('Late task')).toBeLessThan(text.indexOf('Today task'));
-    expect(text.indexOf('Today task')).toBeLessThan(text.indexOf('Inbox task'));
+    expect(text.indexOf('Today task')).toBeLessThan(text.indexOf('Next week task'));
+    expect(text).not.toContain('Far future task');
+  });
+
+  it('NotificationService fires overdue task alert once per 3-hour window', async () => {
+    const { store } = enableIsolatedStoreMode();
+    const toast = TestBed.inject(ToastService);
+    const notif = TestBed.inject(NotificationService);
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Nag me', description: '', status: 'planned', priority: 'high', due_date: addDays(toIsoDate(), -1), due_time: '09:00' });
+
+    notif.startPolling(() => [], () => store.tasks());
+    notif.checkDueReminders();
+    expect(toast.toasts().filter((t) => t.title === 'Overdue: Nag me').length).toBe(1);
+    notif.checkDueReminders();
+    expect(toast.toasts().filter((t) => t.title === 'Overdue: Nag me').length).toBe(1);
+    notif.stopPolling();
   });
 
   it('HabitPrefsService persists visual metadata and GoalsComponent creates optional first sub-goal', async () => {

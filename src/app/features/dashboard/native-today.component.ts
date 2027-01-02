@@ -8,7 +8,9 @@ import {
   formatDateTime,
   formatShortDate,
   getLastNDates,
+  getNextWeekRange,
   getStartOfWeek,
+  isInNextWeek,
   isOverdueDate,
   toIsoDate
 } from '../../core/utils/date.util';
@@ -99,7 +101,7 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
               <div class="m-row">
                 <div class="m-row__body" style="margin-left: 0">
                   <span class="m-row__title">
-                    {{ taskTab() === 'overdue' ? 'No overdue tasks' : taskTab() === 'upcoming' ? 'Nothing upcoming or in inbox' : taskTab() === 'today' ? 'Clear schedule for today' : 'No open tasks right now' }}
+                    {{ taskTab() === 'overdue' ? 'No overdue tasks' : taskTab() === 'upcoming' ? 'No tasks next week (' + nextWeekRange.label + ')' : taskTab() === 'today' ? 'Clear schedule for today' : 'No open tasks right now' }}
                   </span>
                   <span class="m-row__sub">Tap "+ Add" to capture a task with subtasks &amp; reminder.</span>
                 </div>
@@ -109,7 +111,7 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
             @for (sec of taskSections(); track sec.id) {
               <div class="sb-group-bar">
                 <div class="sb-group-bar__left" [class.sb-group-bar__left--overdue]="sec.id === 'overdue'">
-                  <span>{{ sec.label }}</span>
+                  <span>{{ sec.label }}@if (sec.id === 'upcoming') { · {{ nextWeekRange.label }}}</span>
                   <span class="sb-group-bar__count tabular-nums" [class.sb-group-bar__count--red]="sec.id === 'overdue'">{{ sec.tasks.length }}</span>
                 </div>
               </div>
@@ -375,11 +377,12 @@ export class NativeTodayComponent {
       .tasks()
       .filter((t) => t.due_date === this.todayIso && t.status !== 'done' && !isOverdueDate(t.due_date, t.status, t.due_time))
   );
+  readonly nextWeekRange = getNextWeekRange();
   readonly upcomingAndInboxTasks = computed(() =>
     this.store
       .tasks()
-      .filter((t) => t.status !== 'done' && (!t.due_date || t.due_date > this.todayIso))
-      .sort((a, b) => (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31'))
+      .filter((t) => isInNextWeek(t.due_date, t.status))
+      .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
   );
   readonly overdueTasks = computed(() =>
     this.store

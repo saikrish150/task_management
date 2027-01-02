@@ -33,6 +33,8 @@ public final class ReminderNotificationHelper {
     public static final String EXTRA_TITLE = "sb_title";
     public static final String EXTRA_BODY = "sb_body";
     public static final String EXTRA_USER_ACTION = "sb_user_action";
+    public static final String EXTRA_REPEAT_MS = "sb_repeat_ms";
+    public static final long THREE_HOURS_MS = 3L * 60L * 60L * 1000L;
 
     public static final String USER_ACTION_SNOOZE_1H = "snooze_1h";
     public static final String USER_ACTION_SNOOZE_2H = "snooze_2h";
@@ -69,13 +71,25 @@ public final class ReminderNotificationHelper {
         String body,
         long triggerAtMs
     ) {
+        scheduleAlarm(context, notifId, reminderId, title, body, triggerAtMs, 0L);
+    }
+
+    public static void scheduleAlarm(
+        Context context,
+        int notifId,
+        String reminderId,
+        String title,
+        String body,
+        long triggerAtMs,
+        long repeatIntervalMs
+    ) {
         ensureChannel(context);
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null || triggerAtMs <= System.currentTimeMillis()) {
             return;
         }
 
-        PendingIntent pi = buildPublishPendingIntent(context, notifId, reminderId, title, body);
+        PendingIntent pi = buildPublishPendingIntent(context, notifId, reminderId, title, body, repeatIntervalMs);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
         } else {
@@ -109,6 +123,17 @@ public final class ReminderNotificationHelper {
         String title,
         String body
     ) {
+        showNotification(context, notifId, reminderId, title, body, 0L);
+    }
+
+    public static void showNotification(
+        Context context,
+        int notifId,
+        String reminderId,
+        String title,
+        String body,
+        long repeatIntervalMs
+    ) {
         ensureChannel(context);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -130,19 +155,19 @@ public final class ReminderNotificationHelper {
 
         expanded.setOnClickPendingIntent(
             R.id.sb_btn_snooze_1h,
-            buildActionPendingIntent(context, notifId, reminderId, safeTitle, safeBody, USER_ACTION_SNOOZE_1H, 1)
+            buildActionPendingIntent(context, notifId, reminderId, safeTitle, safeBody, USER_ACTION_SNOOZE_1H, 1, repeatIntervalMs)
         );
         expanded.setOnClickPendingIntent(
             R.id.sb_btn_snooze_2h,
-            buildActionPendingIntent(context, notifId, reminderId, safeTitle, safeBody, USER_ACTION_SNOOZE_2H, 2)
+            buildActionPendingIntent(context, notifId, reminderId, safeTitle, safeBody, USER_ACTION_SNOOZE_2H, 2, repeatIntervalMs)
         );
         expanded.setOnClickPendingIntent(
             R.id.sb_btn_snooze_1d,
-            buildActionPendingIntent(context, notifId, reminderId, safeTitle, safeBody, USER_ACTION_SNOOZE_1D, 3)
+            buildActionPendingIntent(context, notifId, reminderId, safeTitle, safeBody, USER_ACTION_SNOOZE_1D, 3, repeatIntervalMs)
         );
         expanded.setOnClickPendingIntent(
             R.id.sb_btn_complete,
-            buildActionPendingIntent(context, notifId, reminderId, safeTitle, safeBody, USER_ACTION_COMPLETE, 4)
+            buildActionPendingIntent(context, notifId, reminderId, safeTitle, safeBody, USER_ACTION_COMPLETE, 4, repeatIntervalMs)
         );
 
         Intent openIntent = new Intent(context, MainActivity.class);
@@ -205,7 +230,8 @@ public final class ReminderNotificationHelper {
         int notifId,
         String reminderId,
         String title,
-        String body
+        String body,
+        long repeatIntervalMs
     ) {
         Intent intent = new Intent(context, ReminderPublisher.class);
         intent.setAction(ACTION_PUBLISH);
@@ -213,6 +239,7 @@ public final class ReminderNotificationHelper {
         intent.putExtra(EXTRA_REMINDER_ID, reminderId);
         intent.putExtra(EXTRA_TITLE, title);
         intent.putExtra(EXTRA_BODY, body);
+        intent.putExtra(EXTRA_REPEAT_MS, repeatIntervalMs);
         return PendingIntent.getBroadcast(context, notifId, intent, pendingIntentFlags());
     }
 
@@ -223,7 +250,8 @@ public final class ReminderNotificationHelper {
         String title,
         String body,
         String userAction,
-        int slot
+        int slot,
+        long repeatIntervalMs
     ) {
         Intent intent = new Intent(context, ReminderActionReceiver.class);
         intent.setAction(ACTION_BUTTON);
@@ -232,6 +260,7 @@ public final class ReminderNotificationHelper {
         intent.putExtra(EXTRA_TITLE, title);
         intent.putExtra(EXTRA_BODY, body);
         intent.putExtra(EXTRA_USER_ACTION, userAction);
+        intent.putExtra(EXTRA_REPEAT_MS, repeatIntervalMs);
         int requestCode = (notifId & 0x0FFFFFFF) * 10 + slot;
         return PendingIntent.getBroadcast(context, requestCode, intent, pendingIntentFlags());
     }

@@ -193,6 +193,9 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
                         <div class="task-row__body">
                           <span [class.sb-done-text]="task.status === 'done'">{{ task.title }}</span>
                           <div class="task-row__meta">
+                            @if (overdue) {
+                              <span class="sb-badge sb-badge--danger">Overdue</span>
+                            }
                             <span
                               class="sb-badge"
                               [class.sb-badge--danger]="task.priority === 'high'"

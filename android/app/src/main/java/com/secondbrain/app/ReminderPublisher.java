@@ -18,10 +18,22 @@ public class ReminderPublisher extends BroadcastReceiver {
         String reminderId = intent.getStringExtra(ReminderNotificationHelper.EXTRA_REMINDER_ID);
         String title = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE);
         String body = intent.getStringExtra(ReminderNotificationHelper.EXTRA_BODY);
+        long repeatIntervalMs = intent.getLongExtra(ReminderNotificationHelper.EXTRA_REPEAT_MS, 0L);
 
         if (reminderId == null || reminderId.isEmpty()) {
             return;
         }
-        ReminderNotificationHelper.showNotification(context, notifId, reminderId, title, body);
+        ReminderNotificationHelper.showNotification(context, notifId, reminderId, title, body, repeatIntervalMs);
+        if (repeatIntervalMs > 0L) {
+            ReminderNotificationHelper.scheduleAlarm(
+                context,
+                notifId,
+                reminderId,
+                title,
+                body,
+                System.currentTimeMillis() + repeatIntervalMs,
+                repeatIntervalMs
+            );
+        }
     }
 }
