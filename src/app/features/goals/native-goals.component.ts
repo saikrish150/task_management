@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Goal, GoalStatus, SubGoal, Task } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
+import { LayoutService } from '../../core/services/layout.service';
 import { ToastService } from '../../core/services/toast.service';
-import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
+import { addDays, formatShortDate, isOverdueDate, toIsoDate } from '../../core/utils/date.util';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
@@ -208,24 +209,42 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
               <label for="goal-desc" class="sb-label">Description</label>
               <textarea id="goal-desc" rows="2" formControlName="description" class="sb-textarea"></textarea>
             </div>
-            <div class="sb-field">
-              <label for="goal-area" class="sb-label">Area</label>
-              <select id="goal-area" formControlName="area_id" class="sb-select">
-                <option value="">No area</option>
-                @for (area of store.areas(); track area.id) { <option [value]="area.id">{{ area.name }}</option> }
-              </select>
-            </div>
-            <div class="sb-field">
-              <label for="goal-due" class="sb-label">Due date</label>
+            @if (store.areas().length > 0) {
+              <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Area</span>
+                <div class="sb-choice-row">
+                  <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="!form.controls.area_id.value" (click)="form.controls.area_id.setValue('')">None</button>
+                  @for (area of store.areas(); track area.id) {
+                    <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="form.controls.area_id.value === area.id" (click)="form.controls.area_id.setValue(area.id)">
+                      <span class="sb-area-dot" [style.background]="area.color"></span>
+                      <span>{{ area.name }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+            <div class="sb-field sb-form-grid__full">
+              <label for="goal-due" class="sb-label">Target due date</label>
               <input id="goal-due" type="date" formControlName="due_date" class="sb-input" />
+              <div class="sb-preset-chips">
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setHorizon(30)">+30d</button>
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setHorizon(60)">+60d</button>
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setHorizon(90)">+90d</button>
+                @if (form.controls.due_date.value) {
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="form.controls.due_date.setValue('')">Clear</button>
+                }
+              </div>
             </div>
             <div class="sb-field sb-form-grid__full">
-              <label for="goal-status" class="sb-label">Status</label>
-              <select id="goal-status" formControlName="status" class="sb-select">
-                <option value="active">Active</option>
-                <option value="completed">Completed</option>
-                <option value="archived">Archived</option>
-              </select>
+              <span class="sb-label">Status</span>
+              <div class="sb-step-track sb-step-track--3" role="radiogroup">
+                @for (st of goalStatuses; track st.value) {
+                  <button type="button" class="sb-step-pill" [class.sb-step-pill--active]="form.controls.status.value === st.value" [class.sb-step-pill--gold]="st.value === 'completed'" (click)="form.controls.status.setValue(st.value)">
+                    <span class="sb-step-pill__dot"></span>
+                    <span>{{ st.label }}</span>
+                  </button>
+                }
+              </div>
             </div>
             <div class="sb-modal__actions sb-form-grid__full">
               @if (editingId(); as eid) {
@@ -284,6 +303,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 })
 export class NativeGoalsComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly layout = inject(LayoutService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
@@ -294,6 +314,25 @@ export class NativeGoalsComponent {
     { value: 'archived', label: 'Archived' },
     { value: 'all', label: 'All' }
   ];
+
+  readonly goalStatuses: { value: GoalStatus; label: string }[] = [
+    { value: 'active', label: 'Active' },
+    { value: 'completed', label: 'Completed' },
+    { value: 'archived', label: 'Archived' }
+  ];
+
+  constructor() {
+    effect(() => {
+      if (this.layout.captureIntent() === 'goal') {
+        this.layout.clearCaptureIntent();
+        this.openCreate();
+      }
+    });
+  }
+
+  setHorizon(days: number): void {
+    this.form.controls.due_date.setValue(addDays(toIsoDate(), days));
+  }
 
   readonly statusFilter = signal<'all' | GoalStatus>('active');
   readonly modalOpen = signal(false);

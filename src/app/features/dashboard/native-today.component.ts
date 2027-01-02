@@ -1,13 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuthService } from '../../core/services/auth.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { LayoutService } from '../../core/services/layout.service';
-import { ToastService } from '../../core/services/toast.service';
 import {
   addDays,
   formatDateTime,
   formatShortDate,
+  getLastNDates,
   getStartOfWeek,
   isOverdueDate,
   toIsoDate
@@ -24,6 +23,8 @@ interface WeekBar {
   heightPx: number;
   isToday: boolean;
 }
+
+type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
 
 @Component({
   selector: 'app-native-today',
@@ -46,289 +47,336 @@ interface WeekBar {
         </div>
       </section>
 
+      <!-- Direct-popup quick strip -->
+      <div class="home-quick-strip" aria-label="Quick add actions">
+        <button type="button" class="sb-choice-chip sb-choice-chip--active" (click)="layout.openCapture('task')">
+          <app-icon name="plus" [size]="12" /><span>Task</span>
+        </button>
+        <button type="button" class="sb-choice-chip" (click)="layout.openCapture('reminder')">
+          <app-icon name="bell" [size]="12" /><span>Reminder</span>
+        </button>
+        <button type="button" class="sb-choice-chip" (click)="layout.openCapture('note')">
+          <app-icon name="file-text" [size]="12" /><span>Note</span>
+        </button>
+        <button type="button" class="sb-choice-chip" (click)="layout.openCapture('drawing')">
+          <app-icon name="pen-tool" [size]="12" /><span>Draw</span>
+        </button>
+        <button type="button" class="sb-choice-chip" (click)="layout.openCapture('habit')">
+          <app-icon name="flame" [size]="12" /><span>Habit</span>
+        </button>
+      </div>
+
       @if (store.loading() && !store.loaded()) {
         <app-skeleton-loader variant="stats" [count]="3" />
         <app-skeleton-loader variant="list" [count]="4" />
       } @else {
-        <div class="m-desktop-cols">
-          <div class="m-page">
-            <!-- Hero DAILY FOCUS card (compact luxury card with Edit modal) -->
-            <section class="focus-hero">
-              <div class="focus-hero__top">
-                <span class="focus-hero__kicker">Daily Focus</span>
-                <app-icon name="sun" [size]="22" [strokeWidth]="1.4" class="focus-hero__icon" />
-              </div>
-              <p class="focus-hero__headline">
-                {{ focusTopTask() || 'Set your main focus for today and clear the inbox.' }}
-              </p>
-              <div class="focus-hero__foot">
-                <span class="focus-hero__meta">
-                  <app-icon name="clock" [size]="14" />
-                  <span>{{ focusDeepWork() || 'Plan deep work & job search' }}</span>
-                </span>
-                <button type="button" class="m-pill-btn" (click)="focusModalOpen.set(true)">
-                  <span>Edit</span>
-                  <app-icon name="chevron-right" [size]="13" />
-                </button>
-              </div>
-            </section>
-
-            <!-- 3 Compact Stat Tiles (always horizontal 3-column even on mobile) -->
-            <section class="m-stats-3" aria-label="Today summary metrics">
-              <a routerLink="/tasks" class="m-stat">
-                <span class="m-stat__icon"><app-icon name="check-square" [size]="18" [strokeWidth]="1.6" /></span>
-                <strong class="m-stat__val tabular-nums">{{ store.tasksDoneTodayCount() }}/{{ tasksTotalToday() }}</strong>
-                <span class="m-stat__lbl">Tasks done</span>
-                <span class="m-stat__sub tabular-nums">{{ todayTaskPct() }}%</span>
-              </a>
-
-              <a routerLink="/goals" class="m-stat">
-                <span class="m-stat__icon"><app-icon name="target" [size]="18" [strokeWidth]="1.6" /></span>
-                <strong class="m-stat__val tabular-nums">{{ overallGoalPct() }}%</strong>
-                <span class="m-stat__lbl">Goals avg</span>
-                <span class="m-stat__sub tabular-nums">{{ activeGoals().length }} active</span>
-              </a>
-
-              <a routerLink="/habits" class="m-stat">
-                <span class="m-stat__icon"><app-icon name="flame" [size]="18" [strokeWidth]="1.6" /></span>
-                <strong class="m-stat__val tabular-nums">{{ bestStreak() }}</strong>
-                <span class="m-stat__lbl">Day streak</span>
-                <span class="m-stat__sub">{{ activeHabits().length }} {{ activeHabits().length === 1 ? 'habit' : 'habits' }}</span>
-              </a>
-            </section>
-
-            <!-- Weekly Activity rounded capsule bars -->
-            <section>
-              <div class="m-sec-head">
-                <h2>Weekly Activity</h2>
-                <a routerLink="/calendar" class="m-sec-link">See all <app-icon name="chevron-right" [size]="14" /></a>
-              </div>
-              <div class="m-bars-card">
-                <div class="m-bars-meta">
-                  <span class="m-bars-legend"><i></i> Focus</span>
-                  <span>{{ weekRangeLabel() }}</span>
-                </div>
-                <div class="m-bars" role="img" aria-label="Weekly task completion bars">
-                  @for (b of weekBars(); track b.iso) {
-                    <div class="m-bar-col">
-                      <div
-                        class="m-bar-pill"
-                        [class.m-bar-pill--active]="b.completed > 0 && !b.isToday"
-                        [class.m-bar-pill--today]="b.isToday && b.completed > 0"
-                        [class.m-bar-pill--overdue]="b.overdue > 0 && b.completed === 0 && !b.isToday"
-                        [style.height.px]="b.heightPx"
-                        [title]="b.label + ': ' + b.completed + ' done'"
-                      ></div>
-                      <span class="m-bar-lbl" [class.m-bar-lbl--today]="b.isToday">{{ b.label }}</span>
-                    </div>
-                  }
-                </div>
-              </div>
-            </section>
+        <!-- 1. DAILY HABITS (replaces Daily Focus) -->
+        <section>
+          <div class="m-sec-head">
+            <h2>Daily Habits</h2>
+            <button type="button" class="m-sec-link" (click)="layout.openCapture('habit')">
+              + Habit
+            </button>
           </div>
 
-          <div class="m-page">
-            <!-- Today's Tasks unified hairline-divider card -->
-            <section>
-              <div class="m-sec-head">
-                <h2>Today's Tasks</h2>
-                <span class="m-sec-muted tabular-nums">{{ store.todayTasks().length }} remaining</span>
+          <div class="m-card habits-hero">
+            @if (activeHabits().length === 0) {
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span class="sb-muted">No habits yet. Build a daily streak!</span>
+                <button type="button" class="m-pill-btn" (click)="layout.openCapture('habit')">Add Habit</button>
               </div>
-              <div class="m-list-card">
-                @if (todayDisplayTasks().length === 0) {
-                  <div class="m-row">
-                    <div class="m-row__body" style="margin-left: 0">
-                      <span class="m-row__title">Clear schedule for today</span>
-                      <span class="m-row__sub">Tap + below to add a task or plan a goal.</span>
-                    </div>
-                    <a routerLink="/tasks" class="m-pill-btn">Tasks</a>
+            } @else {
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:0.74rem;color:var(--text-muted);">
+                <span class="tabular-nums">{{ store.todayHabitCompletionPct() }}% done today</span>
+                <span class="tabular-nums" style="color:var(--accent-text);display:inline-flex;align-items:center;">
+                  <app-icon name="flame" [size]="12" class="sb-streak-flame" style="margin-right:3px" />{{ bestStreak() }}d best
+                </span>
+              </div>
+              @for (h of activeHabits().slice(0, 5); track h.id) {
+                @let done = isHabitDone(h.id, todayIso);
+                <div class="habits-hero__row">
+                  <button
+                    type="button"
+                    class="sb-check"
+                    [class.sb-check--done]="done"
+                    [attr.aria-label]="'Toggle ' + h.title + ' today'"
+                    (click)="store.toggleHabitLog(h.id, todayIso)"
+                  >
+                    @if (done) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
+                  </button>
+                  <div class="habits-hero__main">
+                    <strong [class.sb-done-text]="done">{{ h.title }}</strong>
+                    <span class="habits-hero__meta tabular-nums">
+                      <app-icon name="flame" [size]="11" class="sb-streak-flame" />{{ store.getHabitStreak(h.id) }}d
+                    </span>
                   </div>
+                  <div class="mini-7">
+                    @for (d of last7; track d) {
+                      <span
+                        class="mini-7__dot"
+                        [class.mini-7__dot--done]="isHabitDone(h.id, d)"
+                        [class.mini-7__dot--today]="d === todayIso"
+                      ></span>
+                    }
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        </section>
+
+        <!-- 2. GOALS (BRIEF) WITH DONUT CHART -->
+        <section>
+          <div class="m-sec-head">
+            <h2>Goals</h2>
+            <a routerLink="/goals" class="m-sec-link">All Goals <app-icon name="chevron-right" [size]="14" /></a>
+          </div>
+          <div class="m-card">
+            <div class="home-goals-grid">
+              <div class="home-donut-wrap">
+                <app-progress-ring
+                  [percent]="overallGoalPct()"
+                  [overduePercent]="overdueTaskRatio()"
+                  [size]="108"
+                  [strokeWidth]="9"
+                  subLabel="goals"
+                />
+                <ul class="donut-legend">
+                  <li><span class="dot dot--gold"></span><span>Goals</span><strong class="tabular-nums">{{ overallGoalPct() }}%</strong></li>
+                  <li><span class="dot dot--champagne"></span><span>Habits</span><strong class="tabular-nums">{{ store.todayHabitCompletionPct() }}%</strong></li>
+                  <li><span class="dot dot--red"></span><span>Overdue</span><strong class="tabular-nums">{{ overdueTasks().length }}</strong></li>
+                </ul>
+              </div>
+
+              <div class="home-goals-brief">
+                @if (activeGoals().length === 0) {
+                  <span class="sb-muted">No active goals yet.</span>
                 } @else {
-                  @for (t of todayDisplayTasks(); track t.id) {
-                    @let bc = store.getTaskBreadcrumb(t);
-                    @let overdue = isOverdue(t.due_date, t.status);
-                    <div class="m-row">
-                      <button
-                        type="button"
-                        class="sb-check"
-                        [class.sb-check--done]="t.status === 'done'"
-                        [attr.aria-label]="t.status === 'done' ? 'Mark incomplete' : 'Mark complete'"
-                        (click)="store.toggleTaskDone(t.id)"
-                      >
-                        @if (t.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                      </button>
-                      <a routerLink="/tasks" class="m-row__body">
-                        <span class="m-row__title" [class.sb-done-text]="t.status === 'done'">{{ t.title }}</span>
-                        <span class="m-row__sub" [class.sb-overdue]="overdue">
-                          {{ taskSubline(t.due_time, t.due_date, bc.goalTitle, overdue) }}
-                        </span>
-                      </a>
-                      <div class="m-row__right">
-                        <span
-                          class="m-row__dot"
-                          [class.m-row__dot--red]="overdue || t.priority === 'high'"
-                          [class.m-row__dot--gold]="!overdue && t.priority === 'medium'"
-                          [class.m-row__dot--muted]="!overdue && t.priority === 'low'"
-                        ></span>
+                  @for (g of activeGoals().slice(0, 3); track g.id) {
+                    @let gp = store.getGoalProgress(g.id);
+                    <a [routerLink]="['/goals', g.id]" class="home-goal-item">
+                      <div class="home-goal-item__top">
+                        <strong>{{ g.title }}</strong>
+                        <span class="sb-muted tabular-nums">{{ gp.pct }}%</span>
                       </div>
-                    </div>
+                      <div class="m-pbar">
+                        <div class="m-pbar__fill" [style.width.%]="gp.pct"></div>
+                      </div>
+                    </a>
                   }
                 }
               </div>
-            </section>
-
-            <!-- Compact Active Goals preview -->
-            @if (activeGoals().length > 0) {
-              <section>
-                <div class="m-sec-head">
-                  <h2>Active Goals</h2>
-                  <a routerLink="/goals" class="m-sec-link">All Goals <app-icon name="chevron-right" [size]="14" /></a>
-                </div>
-                <div class="m-list-card">
-                  @for (g of activeGoals().slice(0, 3); track g.id) {
-                    @let gp = store.getGoalProgress(g.id);
-                    <a [routerLink]="['/goals', g.id]" class="m-row">
-                      <app-progress-ring [percent]="gp.pct" [size]="42" [strokeWidth]="3.5" />
-                      <div class="m-row__body">
-                        <span class="m-row__title">{{ g.title }}</span>
-                        <span class="m-row__sub tabular-nums">{{ gp.subGoalCount }} {{ gp.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }} · {{ gp.completed }}/{{ gp.total }} tasks</span>
-                      </div>
-                      <app-icon name="chevron-right" [size]="16" class="sb-muted" />
-                    </a>
-                  }
-                </div>
-              </section>
-            }
-
-            <!-- Upcoming Reminders compact -->
-            @if (upcomingReminders().length > 0) {
-              <section>
-                <div class="m-sec-head">
-                  <h2>Reminders</h2>
-                  <a routerLink="/reminders" class="m-sec-link">See all <app-icon name="chevron-right" [size]="14" /></a>
-                </div>
-                <div class="m-list-card">
-                  @for (r of upcomingReminders(); track r.id) {
-                    @let target = r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
-                    <div class="m-row">
-                      <span class="m-icon-circle" style="width: 34px; height: 34px"><app-icon name="bell" [size]="15" /></span>
-                      <div class="m-row__body">
-                        <span class="m-row__title">{{ r.title }}</span>
-                        <span class="m-row__sub" [class.sb-overdue]="isReminderOverdue(target)">{{ formatDT(target) }}</span>
-                      </div>
-                      <button
-                        type="button"
-                        class="m-switch"
-                        [class.m-switch--on]="r.status !== 'done'"
-                        aria-label="Mark reminder done"
-                        (click)="store.completeReminder(r.id)"
-                      ></button>
-                    </div>
-                  }
-                </div>
-              </section>
-            }
-          </div>
-        </div>
-      }
-
-      <!-- Edit Daily Focus Modal -->
-      @if (focusModalOpen()) {
-        <div class="sb-modal-backdrop" (click)="focusModalOpen.set(false)">
-          <div class="sb-modal" role="dialog" aria-modal="true" aria-label="Edit Daily Focus" (click)="$event.stopPropagation()">
-            <div class="sb-modal__header">
-              <h2>Edit Daily Focus</h2>
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="focusModalOpen.set(false)">
-                <app-icon name="x" [size]="18" />
-              </button>
-            </div>
-
-            <div class="sb-auth-form">
-              <div class="sb-field">
-                <label class="sb-label">Top Task</label>
-                <div style="display:flex;align-items:center;">
-                  <button type="button" class="sb-check" style="margin-right:10px" [class.sb-check--done]="topTaskDone()" (click)="topTaskDone.set(!topTaskDone())">
-                    @if (topTaskDone()) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                  </button>
-                  <input class="sb-input" placeholder="Finish the portfolio case study" [value]="focusTopTask()" (input)="focusTopTask.set(val($event))" />
-                </div>
-              </div>
-
-              <div class="sb-field">
-                <label class="sb-label">Deep Work Block</label>
-                <div style="display:flex;align-items:center;">
-                  <button type="button" class="sb-check" style="margin-right:10px" [class.sb-check--done]="deepWorkDone()" (click)="deepWorkDone.set(!deepWorkDone())">
-                    @if (deepWorkDone()) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                  </button>
-                  <input class="sb-input" placeholder="2h 30m deep work" [value]="focusDeepWork()" (input)="focusDeepWork.set(val($event))" />
-                </div>
-              </div>
-
-              <div class="sb-field">
-                <label class="sb-label">Job-Search Action</label>
-                <div style="display:flex;align-items:center;">
-                  <button type="button" class="sb-check" style="margin-right:10px" [class.sb-check--done]="jobActionDone()" (click)="jobActionDone.set(!jobActionDone())">
-                    @if (jobActionDone()) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                  </button>
-                  <input class="sb-input" placeholder="Apply to 3 full-stack roles" [value]="focusJobAction()" (input)="focusJobAction.set(val($event))" />
-                </div>
-              </div>
-
-              <div class="sb-field">
-                <label class="sb-label">Habits &amp; Journal</label>
-                <div style="display:flex;align-items:center;">
-                  <button type="button" class="sb-check" style="margin-right:10px" [class.sb-check--done]="habitNoteDone()" (click)="habitNoteDone.set(!habitNoteDone())">
-                    @if (habitNoteDone()) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                  </button>
-                  <input class="sb-input" placeholder="Workout + 3-line log" [value]="focusHabitNote()" (input)="focusHabitNote.set(val($event))" />
-                </div>
-              </div>
-            </div>
-
-            <div class="sb-modal__actions">
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="focusModalOpen.set(false)">Cancel</button>
-              <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="saveFocus()">Save Focus</button>
             </div>
           </div>
-        </div>
+        </section>
+
+        <!-- 3. TASKS: TODAY / UPCOMING / OVERDUE -->
+        <section>
+          <div class="m-sec-head">
+            <h2>Tasks</h2>
+            <button type="button" class="m-sec-link" (click)="layout.openCapture('task')">+ Add</button>
+          </div>
+
+          <div class="home-task-tabs" role="tablist">
+            <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'today'" (click)="taskTab.set('today')">
+              Today <span class="tabular-nums">{{ todayTasksList().length }}</span>
+            </button>
+            <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'upcoming'" (click)="taskTab.set('upcoming')">
+              Upcoming <span class="tabular-nums">{{ upcomingTasksList().length }}</span>
+            </button>
+            <button
+              type="button"
+              class="home-task-tab"
+              [class.home-task-tab--danger]="overdueTasks().length > 0"
+              [class.home-task-tab--active]="taskTab() === 'overdue'"
+              (click)="taskTab.set('overdue')"
+            >
+              Overdue <span class="tabular-nums">{{ overdueTasks().length }}</span>
+            </button>
+          </div>
+
+          <div class="m-list-card">
+            @if (activeTabTasks().length === 0) {
+              <div class="m-row">
+                <div class="m-row__body" style="margin-left: 0">
+                  <span class="m-row__title">
+                    {{ taskTab() === 'overdue' ? 'No overdue tasks' : taskTab() === 'upcoming' ? 'Nothing upcoming yet' : 'Clear schedule for today' }}
+                  </span>
+                  <span class="m-row__sub">Tap "+ Add" to capture a task with subtasks &amp; reminder.</span>
+                </div>
+              </div>
+            } @else {
+              @for (t of activeTabTasks().slice(0, 6); track t.id) {
+                @let bc = store.getTaskBreadcrumb(t);
+                @let overdue = isOverdue(t.due_date, t.status);
+                <div class="m-row">
+                  <button
+                    type="button"
+                    class="sb-check"
+                    [class.sb-check--done]="t.status === 'done'"
+                    [attr.aria-label]="t.status === 'done' ? 'Mark incomplete' : 'Mark complete'"
+                    (click)="store.toggleTaskDone(t.id)"
+                  >
+                    @if (t.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
+                  </button>
+                  <a routerLink="/tasks" class="m-row__body">
+                    <span class="m-row__title" [class.sb-done-text]="t.status === 'done'">{{ t.title }}</span>
+                    <span class="m-row__sub" [class.sb-overdue]="overdue">
+                      {{ taskSubline(t.due_time, t.due_date, bc.goalTitle, overdue) }}
+                    </span>
+                  </a>
+                  <div class="m-row__right">
+                    @if (hasTaskReminder(t.id)) {
+                      <app-icon name="bell" [size]="13" style="color:var(--accent-text);margin-right:4px" />
+                    }
+                    <span
+                      class="m-row__dot"
+                      [class.m-row__dot--red]="overdue || t.priority === 'high'"
+                      [class.m-row__dot--gold]="!overdue && t.priority === 'medium'"
+                      [class.m-row__dot--muted]="!overdue && t.priority === 'low'"
+                    ></span>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        </section>
+
+        <!-- 4. WEEKLY PROGRESS + REMINDERS & NOTES -->
+        <section>
+          <div class="m-sec-head">
+            <h2>Weekly Progress</h2>
+            <a routerLink="/calendar" class="m-sec-link">Calendar <app-icon name="chevron-right" [size]="14" /></a>
+          </div>
+          <div class="m-bars-card">
+            <div class="m-bars-meta">
+              <span class="m-bars-legend"><i></i> Tasks done</span>
+              <span>{{ weekRangeLabel() }}</span>
+            </div>
+            <div class="m-bars" role="img" aria-label="Weekly task completion bars">
+              @for (b of weekBars(); track b.iso) {
+                <div class="m-bar-col">
+                  <div
+                    class="m-bar-pill"
+                    [class.m-bar-pill--active]="b.completed > 0 && !b.isToday"
+                    [class.m-bar-pill--today]="b.isToday && b.completed > 0"
+                    [class.m-bar-pill--overdue]="b.overdue > 0 && b.completed === 0 && !b.isToday"
+                    [style.height.px]="b.heightPx"
+                    [title]="b.label + ': ' + b.completed + ' done'"
+                  ></div>
+                  <span class="m-bar-lbl" [class.m-bar-lbl--today]="b.isToday">{{ b.label }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="m-sec-head">
+            <h2>Reminders</h2>
+            <button type="button" class="m-sec-link" (click)="layout.openCapture('reminder')">+ Add</button>
+          </div>
+          <div class="m-list-card">
+            @if (upcomingReminders().length === 0) {
+              <div class="m-row">
+                <div class="m-row__body" style="margin-left:0">
+                  <span class="m-row__sub">All caught up.</span>
+                </div>
+              </div>
+            } @else {
+              @for (r of upcomingReminders(); track r.id) {
+                @let target = r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
+                <div class="m-row">
+                  <span class="m-icon-circle" style="width: 34px; height: 34px"><app-icon name="bell" [size]="15" /></span>
+                  <div class="m-row__body">
+                    <span class="m-row__title">{{ r.title }}</span>
+                    <span class="m-row__sub" [class.sb-overdue]="isReminderOverdue(target)">{{ formatDT(target) }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="m-switch"
+                    [class.m-switch--on]="r.status !== 'done'"
+                    aria-label="Mark reminder done"
+                    (click)="store.completeReminder(r.id)"
+                  ></button>
+                </div>
+              }
+            }
+          </div>
+        </section>
+
+        @if (recentNotes().length > 0) {
+          <section>
+            <div class="m-sec-head">
+              <h2>Notes</h2>
+              <div class="sb-row-actions">
+                <button type="button" class="m-sec-link" (click)="layout.openCapture('drawing')" style="margin-right:10px">+ Draw</button>
+                <button type="button" class="m-sec-link" (click)="layout.openCapture('note')">+ Note</button>
+              </div>
+            </div>
+            <div class="m-notes-2col">
+              @for (n of recentNotes(); track n.id) {
+                <a routerLink="/notes" class="m-note-tile">
+                  <span class="m-note-tile__tag"><i></i>{{ n.tags[0] || n.note_type }}</span>
+                  <strong>{{ n.title }}</strong>
+                  <small>{{ formatShort(n.updated_at.slice(0, 10)) }}</small>
+                </a>
+              }
+            </div>
+          </section>
+        }
       }
     </div>
   `,
   styles: [``]
 })
 export class NativeTodayComponent {
-  readonly auth = inject(AuthService);
   readonly store = inject(SecondBrainStore);
   readonly layout = inject(LayoutService);
-  private readonly toast = inject(ToastService);
 
   readonly todayIso = toIsoDate();
+  readonly last7 = getLastNDates(7);
   readonly formatDT = formatDateTime;
+  readonly formatShort = formatShortDate;
   readonly isOverdue = isOverdueDate;
 
-  readonly focusModalOpen = signal(false);
-  readonly focusTopTask = signal('');
-  readonly focusJobAction = signal('');
-  readonly focusDeepWork = signal('');
-  readonly focusHabitNote = signal('');
-  readonly topTaskDone = signal(false);
-  readonly jobActionDone = signal(false);
-  readonly deepWorkDone = signal(false);
-  readonly habitNoteDone = signal(false);
+  readonly taskTab = signal<HomeTaskTab>('today');
 
   readonly activeGoals = computed(() => this.store.goals().filter((g) => g.status === 'active'));
   readonly activeHabits = computed(() => this.store.habits().filter((h) => !h.is_archived));
   readonly upcomingReminders = computed(() => this.store.reminders().filter((r) => r.status !== 'done').slice(0, 3));
+  readonly recentNotes = computed(() => this.store.notes().filter((n) => !n.is_archived).slice(0, 2));
 
   readonly shortTodayLabel = computed(() =>
     new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date())
   );
 
-  readonly tasksTotalToday = computed(() => this.store.tasksDoneTodayCount() + this.store.todayTasks().length);
+  readonly todayTasksList = computed(() =>
+    this.store.tasks().filter((t) => t.due_date === this.todayIso && t.status !== 'done')
+  );
+  readonly upcomingTasksList = computed(() =>
+    this.store
+      .tasks()
+      .filter((t) => Boolean(t.due_date && t.due_date > this.todayIso && t.status !== 'done'))
+      .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
+  );
+  readonly overdueTasks = computed(() =>
+    this.store
+      .tasks()
+      .filter((t) => isOverdueDate(t.due_date, t.status))
+      .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
+  );
 
-  readonly todayTaskPct = computed(() => {
-    const total = this.tasksTotalToday();
-    return total === 0 ? 0 : Math.round((this.store.tasksDoneTodayCount() / total) * 100);
+  readonly activeTabTasks = computed(() => {
+    const tab = this.taskTab();
+    if (tab === 'upcoming') return this.upcomingTasksList();
+    if (tab === 'overdue') return this.overdueTasks();
+    return this.todayTasksList();
+  });
+
+  readonly overdueTaskRatio = computed(() => {
+    const all = this.store.tasks().length;
+    return all === 0 ? 0 : Math.round((this.overdueTasks().length / all) * 100);
   });
 
   readonly overallGoalPct = computed(() => {
@@ -341,14 +389,6 @@ export class NativeTodayComponent {
   readonly bestStreak = computed(() =>
     this.activeHabits().reduce((max, h) => Math.max(max, this.store.getHabitStreak(h.id)), 0)
   );
-
-  readonly todayDisplayTasks = computed(() => {
-    const today = this.todayIso;
-    return this.store
-      .tasks()
-      .filter((t) => t.due_date === today || isOverdueDate(t.due_date, t.status))
-      .slice(0, 6);
-  });
 
   readonly weekRangeLabel = computed(() => {
     const start = getStartOfWeek();
@@ -377,30 +417,19 @@ export class NativeTodayComponent {
     }));
   });
 
-  constructor() {
-    effect(() => {
-      const df = this.auth.profile()?.daily_focus;
-      if (!df) return;
-      this.focusTopTask.set(df.topTask ?? '');
-      this.focusJobAction.set(df.jobAction ?? '');
-      this.focusDeepWork.set(df.deepWork ?? '');
-      this.focusHabitNote.set(df.habitNote ?? '');
-      this.topTaskDone.set(Boolean(df.topTaskDone));
-      this.jobActionDone.set(Boolean(df.jobActionDone));
-      this.deepWorkDone.set(Boolean(df.deepWorkDone));
-      this.habitNoteDone.set(Boolean(df.habitNoteDone));
-    });
+  isHabitDone(habitId: string, date: string): boolean {
+    return this.store.habitLogs().some((l) => l.habit_id === habitId && l.log_date === date && l.completed);
   }
 
-  val(event: Event): string {
-    return (event.target as HTMLInputElement).value;
+  hasTaskReminder(taskId: string): boolean {
+    return this.store.reminders().some((r) => r.entity_type === 'task' && r.entity_id === taskId && r.status !== 'done');
   }
 
   taskSubline(dueTime: string | null, dueDate: string | null, goalTitle?: string, overdue?: boolean): string {
     const parts: string[] = [];
     if (overdue) parts.push('Overdue');
+    if (dueDate) parts.push(formatShortDate(dueDate));
     if (dueTime) parts.push(dueTime.slice(0, 5));
-    else if (dueDate) parts.push(formatShortDate(dueDate));
     if (goalTitle) parts.push(goalTitle);
     return parts.join(' · ') || 'Personal';
   }
@@ -408,22 +437,5 @@ export class NativeTodayComponent {
   isReminderOverdue(iso: string): boolean {
     const ms = new Date(iso).getTime();
     return !Number.isNaN(ms) && ms < Date.now();
-  }
-
-  async saveFocus(): Promise<void> {
-    await this.auth.updateProfile({
-      daily_focus: {
-        topTask: this.focusTopTask().trim(),
-        topTaskDone: this.topTaskDone(),
-        jobAction: this.focusJobAction().trim(),
-        jobActionDone: this.jobActionDone(),
-        deepWork: this.focusDeepWork().trim(),
-        deepWorkDone: this.deepWorkDone(),
-        habitNote: this.focusHabitNote().trim(),
-        habitNoteDone: this.habitNoteDone()
-      }
-    });
-    this.focusModalOpen.set(false);
-    this.toast.success('Daily Focus saved', 'Your focus is locked in.');
   }
 }

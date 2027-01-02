@@ -1,13 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DrawingDocument, Note, NoteType } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
+import { LayoutService } from '../../core/services/layout.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 import { DrawingCanvasComponent } from './drawing-canvas.component';
+
+const SUGGESTED_TAGS = ['angular', 'java', 'spring', 'interview', 'system-design', 'idea'];
 
 @Component({
   selector: 'app-notes',
@@ -95,53 +98,103 @@ import { DrawingCanvasComponent } from './drawing-canvas.component';
 
     @if (modalOpen()) {
       <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
-        <div class="sb-modal sb-modal--wide note-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-          <div class="sb-modal__header note-modal__header">
+        <div class="sb-modal sb-modal--wide sb-modal--scroll" role="dialog" aria-modal="true" aria-label="Note editor" (click)="$event.stopPropagation()">
+          <div class="sb-modal__header">
             <h2>{{ editingId() ? 'Edit Note' : 'New Note' }}</h2>
             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
           </div>
 
-          <form [formGroup]="form" (ngSubmit)="save()" class="note-modal__form" novalidate>
-            <div class="note-modal__body sb-form-grid">
+          <form [formGroup]="form" (ngSubmit)="save()" class="sb-modal__scroll-form" novalidate>
+            <div class="sb-modal__scroll-body sb-form-grid">
               <div class="sb-field sb-form-grid__full">
                 <label for="note-title" class="sb-label">Title</label>
                 <input id="note-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Spring Security Request Flow" />
                 @if (form.controls.title.invalid && submitted()) { <span class="sb-field-error">Title is required.</span> }
               </div>
 
-              <div class="sb-field">
-                <label for="note-tags" class="sb-label">Tags (comma separated)</label>
-                <input id="note-tags" type="text" formControlName="tags" class="sb-input" placeholder="angular, java, diagram" />
-              </div>
-
-              <div class="sb-field">
-                <label for="note-area" class="sb-label">Area link</label>
-                <select id="note-area" formControlName="area_id" class="sb-select">
-                  <option value="">No area</option>
-                  @for (a of store.areas(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
-                </select>
-              </div>
-
+              <!-- Write / Draw Mode Toggle -->
               <div class="sb-form-grid__full">
-                <div class="sb-tabs">
-                  <button type="button" class="sb-tab" [class.sb-tab--active]="editorTab() === 'write'" (click)="editorTab.set('write')">Write</button>
-                  <button type="button" class="sb-tab" [class.sb-tab--active]="editorTab() === 'draw'" (click)="editorTab.set('draw')">Draw</button>
+                <div class="sb-seg-toggle" role="tablist" aria-label="Note mode">
+                  <button type="button" class="sb-seg-btn" [class.sb-seg-btn--active]="editorTab() === 'write'" (click)="editorTab.set('write')">
+                    <app-icon name="file-text" [size]="15" />
+                    <span>Write</span>
+                  </button>
+                  <button type="button" class="sb-seg-btn" [class.sb-seg-btn--active]="editorTab() === 'draw'" (click)="editorTab.set('draw')">
+                    <app-icon name="pen-tool" [size]="15" />
+                    <span>Draw Canvas</span>
+                  </button>
                 </div>
               </div>
 
               @if (editorTab() === 'write') {
                 <div class="sb-field sb-form-grid__full">
                   <label for="note-content" class="sb-label">Markdown / Text Content</label>
-                  <textarea id="note-content" rows="8" formControlName="content" class="sb-textarea" placeholder="Write notes, interview prep bullets, code snippets..."></textarea>
+                  <textarea id="note-content" rows="7" formControlName="content" class="sb-textarea" placeholder="Write notes, interview prep bullets, code snippets..."></textarea>
                 </div>
               } @else {
                 <div class="sb-form-grid__full">
                   <app-drawing-canvas [initialDoc]="drawingDoc()" (docChange)="onDrawingChange($event)" />
                 </div>
               }
+
+              <!-- Interactive Tag Chip Builder -->
+              <div class="sb-field sb-form-grid__full">
+                <label for="note-tag-input" class="sb-label">Tags</label>
+                <div class="tag-add-row">
+                  <input
+                    id="note-tag-input"
+                    type="text"
+                    class="sb-input"
+                    placeholder="Type a tag and press Enter..."
+                    [value]="tagDraft()"
+                    (input)="tagDraft.set(val($event))"
+                    (keydown.enter)="addDraftTag($event)"
+                  />
+                  <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="addDraftTag()">Add</button>
+                </div>
+                @if (selectedTags().length > 0) {
+                  <div class="sb-tag-chips">
+                    @for (tag of selectedTags(); track tag) {
+                      <span class="sb-tag-chip">
+                        #{{ tag }}
+                        <button type="button" [attr.aria-label]="'Remove tag ' + tag" (click)="removeTag(tag)">
+                          <app-icon name="x" [size]="12" />
+                        </button>
+                      </span>
+                    }
+                  </div>
+                }
+                <div class="sb-preset-chips">
+                  @for (sTag of suggestedTags; track sTag) {
+                    @if (!selectedTags().includes(sTag)) {
+                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="toggleSuggestedTag(sTag)">+ #{{ sTag }}</button>
+                    }
+                  }
+                </div>
+              </div>
+
+              @if (store.areas().length > 0) {
+                <div class="sb-field sb-form-grid__full">
+                  <span class="sb-label">Area link</span>
+                  <div class="sb-choice-row">
+                    <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="!form.controls.area_id.value" (click)="form.controls.area_id.setValue('')">None</button>
+                    @for (a of store.areas(); track a.id) {
+                      <button
+                        type="button"
+                        class="sb-choice-chip"
+                        [class.sb-choice-chip--active]="form.controls.area_id.value === a.id"
+                        (click)="form.controls.area_id.setValue(a.id)"
+                      >
+                        <span class="sb-area-dot" [style.background]="a.color"></span>
+                        <span>{{ a.name }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
             </div>
 
-            <div class="sb-modal__actions note-modal__actions">
+            <div class="sb-modal__actions">
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
               <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Note</button>
             </div>
@@ -153,7 +206,8 @@ import { DrawingCanvasComponent } from './drawing-canvas.component';
   styles: [
     `
       .note-search { max-width: 260px; }
-      .note-card { display: flex; flex-direction: column; gap: 8px; }
+      .note-card { display: flex; flex-direction: column; }
+      .note-card > * + * { margin-top: 8px; }
       .note-card__head { display: flex; align-items: center; justify-content: space-between; }
       .note-card h3 { font-size: 0.98rem; cursor: pointer; }
       .note-thumb { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-subtle); cursor: pointer; }
@@ -161,20 +215,19 @@ import { DrawingCanvasComponent } from './drawing-canvas.component';
       .tags-row { display: flex; flex-wrap: wrap; }
       .tags-row > * { margin: 0 6px 4px 0; }
       .fav-star { color: var(--gold-metallic); }
-      .note-modal { display: flex; flex-direction: column; max-height: 92vh; overflow: hidden; padding: 0; }
-      .note-modal__header { padding: var(--space-4) var(--space-5); margin-bottom: 0; border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; }
-      .note-modal__form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-      .note-modal__body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-5); }
-      .note-modal__actions { margin-top: 0; padding: var(--space-3) var(--space-5); flex-shrink: 0; background: var(--bg-surface); }
+      .tag-add-row { display: flex; align-items: center; }
+      .tag-add-row .sb-input { flex: 1; min-width: 0; margin-right: 8px; }
     `
   ]
 })
 export class NotesComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly layout = inject(LayoutService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
 
+  readonly suggestedTags = SUGGESTED_TAGS;
   readonly viewMode = signal<'grid' | 'list'>('grid');
   readonly showArchived = signal(false);
   readonly search = signal('');
@@ -182,14 +235,23 @@ export class NotesComponent {
   readonly editingId = signal<string | null>(null);
   readonly editorTab = signal<'write' | 'draw'>('write');
   readonly submitted = signal(false);
+  readonly selectedTags = signal<string[]>([]);
+  readonly tagDraft = signal('');
 
   readonly drawingDoc = signal<DrawingDocument | null>(null);
   private drawingThumbnail: string | null = null;
+  private editingExistingMeta: { is_favorite: boolean; is_archived: boolean; goal_id: string | null; sub_goal_id: string | null; task_id: string | null; project_id: string | null } = {
+    is_favorite: false,
+    is_archived: false,
+    goal_id: null,
+    sub_goal_id: null,
+    task_id: null,
+    project_id: null
+  };
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(2)]],
     content: [''],
-    tags: [''],
     area_id: ['']
   });
 
@@ -202,6 +264,16 @@ export class NotesComponent {
       .sort((a, b) => Number(b.is_favorite) - Number(a.is_favorite) || b.updated_at.localeCompare(a.updated_at));
   });
 
+  constructor() {
+    effect(() => {
+      const intent = this.layout.captureIntent();
+      if (intent === 'note' || intent === 'drawing') {
+        this.layout.clearCaptureIntent();
+        this.openCreate(intent === 'drawing' ? 'drawing' : 'text');
+      }
+    });
+  }
+
   noMatchDescription(): string {
     return `No notes matched "${this.search().trim()}". Try another keyword or clear your search.`;
   }
@@ -213,13 +285,32 @@ export class NotesComponent {
     this.drawingThumbnail = event.thumbnail;
   }
 
+  addDraftTag(event?: Event): void {
+    event?.preventDefault();
+    const parts = this.tagDraft().split(',').map((t) => t.trim().toLowerCase().replace(/^#+/, '')).filter(Boolean);
+    if (parts.length === 0) return;
+    this.selectedTags.update((curr) => Array.from(new Set([...curr, ...parts])));
+    this.tagDraft.set('');
+  }
+
+  toggleSuggestedTag(tag: string): void {
+    this.selectedTags.update((curr) => (curr.includes(tag) ? curr.filter((t) => t !== tag) : [...curr, tag]));
+  }
+
+  removeTag(tag: string): void {
+    this.selectedTags.update((curr) => curr.filter((t) => t !== tag));
+  }
+
   openCreate(mode: NoteType): void {
     this.editingId.set(null);
     this.submitted.set(false);
     this.drawingDoc.set(null);
     this.drawingThumbnail = null;
+    this.selectedTags.set([]);
+    this.tagDraft.set('');
+    this.editingExistingMeta = { is_favorite: false, is_archived: false, goal_id: null, sub_goal_id: null, task_id: null, project_id: null };
     this.editorTab.set(mode === 'drawing' ? 'draw' : 'write');
-    this.form.reset({ title: '', content: '', tags: '', area_id: '' });
+    this.form.reset({ title: '', content: '', area_id: '' });
     this.modalOpen.set(true);
   }
 
@@ -228,11 +319,20 @@ export class NotesComponent {
     this.submitted.set(false);
     this.drawingDoc.set(n.drawing_data);
     this.drawingThumbnail = n.drawing_thumbnail;
+    this.selectedTags.set([...n.tags]);
+    this.tagDraft.set('');
+    this.editingExistingMeta = {
+      is_favorite: n.is_favorite,
+      is_archived: n.is_archived,
+      goal_id: n.goal_id,
+      sub_goal_id: n.sub_goal_id,
+      task_id: n.task_id,
+      project_id: n.project_id
+    };
     this.editorTab.set(n.note_type === 'drawing' ? 'draw' : 'write');
     this.form.reset({
       title: n.title,
       content: n.content,
-      tags: n.tags.join(', '),
       area_id: n.area_id ?? ''
     });
     this.modalOpen.set(true);
@@ -241,25 +341,27 @@ export class NotesComponent {
   async save(): Promise<void> {
     this.submitted.set(true);
     if (this.form.invalid) return;
+    if (this.tagDraft().trim()) {
+      this.addDraftTag();
+    }
     const raw = this.form.getRawValue();
     const content = raw.content.trim();
     const hasDraw = Boolean(this.drawingDoc() && (this.drawingDoc()!.strokes.length > 0 || this.drawingDoc()!.texts.length > 0));
     const note_type: NoteType = content && hasDraw ? 'mixed' : hasDraw ? 'drawing' : 'text';
-    const tags = raw.tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
     const payload = {
       title: raw.title.trim(),
       content,
-      tags,
+      tags: this.selectedTags(),
       area_id: raw.area_id || null,
-      goal_id: null,
-      sub_goal_id: null,
-      task_id: null,
-      project_id: null,
+      goal_id: this.editingExistingMeta.goal_id,
+      sub_goal_id: this.editingExistingMeta.sub_goal_id,
+      task_id: this.editingExistingMeta.task_id,
+      project_id: this.editingExistingMeta.project_id,
       drawing_data: hasDraw ? this.drawingDoc() : null,
       drawing_thumbnail: hasDraw ? this.drawingThumbnail : null,
       note_type,
-      is_favorite: false,
-      is_archived: false
+      is_favorite: this.editingExistingMeta.is_favorite,
+      is_archived: this.editingExistingMeta.is_archived
     };
     const id = this.editingId();
     if (id) {

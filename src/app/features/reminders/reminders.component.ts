@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Reminder, ReminderEntityType, RepeatRule } from '../../core/models/domain.model';
+import { IconName } from '../../core/models/navigation.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
+import { LayoutService } from '../../core/services/layout.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatDateTime, toIsoDate, toLocalDateTimeInput } from '../../core/utils/date.util';
@@ -97,53 +99,76 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
 
     @if (modalOpen()) {
       <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
-        <div class="sb-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="sb-modal sb-modal--scroll" role="dialog" aria-modal="true" aria-label="Reminder editor" (click)="$event.stopPropagation()">
           <div class="sb-modal__header">
             <h2>{{ editingId() ? 'Edit Reminder' : 'New Reminder' }}</h2>
             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)">
               <app-icon name="x" [size]="18" />
             </button>
           </div>
-          <form [formGroup]="form" (ngSubmit)="save()" class="sb-form-grid" novalidate>
-            <div class="sb-field sb-form-grid__full">
-              <label for="rem-title" class="sb-label">Title</label>
-              <input id="rem-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Follow up with recruiter" />
-              @if (form.controls.title.invalid && submitted()) {
-                <span class="sb-field-error">Title is required.</span>
-              }
+          <form [formGroup]="form" (ngSubmit)="save()" class="sb-modal__scroll-form" novalidate>
+            <div class="sb-modal__scroll-body sb-form-grid">
+              <div class="sb-field sb-form-grid__full">
+                <label for="rem-title" class="sb-label">Title</label>
+                <input id="rem-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Follow up with recruiter" />
+                @if (form.controls.title.invalid && submitted()) {
+                  <span class="sb-field-error">Title is required.</span>
+                }
+              </div>
+
+              <div class="sb-field sb-form-grid__full">
+                <label for="rem-at" class="sb-label">When</label>
+                <div class="sb-preset-chips" style="margin-top: 0; margin-bottom: 8px">
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyTimePreset('30m')">In 30m</button>
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyTimePreset('1h')">In 1h</button>
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyTimePreset('tonight')">Tonight 8 PM</button>
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyTimePreset('tomorrow')">Tomorrow 9 AM</button>
+                </div>
+                <input id="rem-at" type="datetime-local" formControlName="remind_at" class="sb-input" />
+                @if (form.controls.remind_at.invalid && submitted()) {
+                  <span class="sb-field-error">Pick a valid date &amp; time.</span>
+                }
+              </div>
+
+              <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Repeat</span>
+                <div class="sb-step-track" role="radiogroup" aria-label="Repeat frequency">
+                  @for (rep of repeatOptions; track rep.value) {
+                    <button
+                      type="button"
+                      class="sb-step-pill"
+                      [class.sb-step-pill--active]="form.controls.repeat_rule.value === rep.value"
+                      (click)="form.controls.repeat_rule.setValue(rep.value)"
+                    >
+                      {{ rep.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Linked to</span>
+                <div class="sb-entity-grid" role="radiogroup" aria-label="Reminder link type">
+                  @for (ent of entityOptions; track ent.value) {
+                    <button
+                      type="button"
+                      class="sb-entity-tile"
+                      [class.sb-entity-tile--active]="form.controls.entity_type.value === ent.value"
+                      (click)="form.controls.entity_type.setValue(ent.value)"
+                    >
+                      <app-icon [name]="ent.icon" [size]="16" />
+                      <span>{{ ent.label }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="sb-field sb-form-grid__full">
+                <label for="rem-note" class="sb-label">Note</label>
+                <textarea id="rem-note" rows="2" formControlName="note" class="sb-textarea" placeholder="Extra context for this alert..."></textarea>
+              </div>
             </div>
-            <div class="sb-field sb-form-grid__full">
-              <label for="rem-note" class="sb-label">Note</label>
-              <textarea id="rem-note" rows="2" formControlName="note" class="sb-textarea"></textarea>
-            </div>
-            <div class="sb-field">
-              <label for="rem-at" class="sb-label">Date &amp; time</label>
-              <input id="rem-at" type="datetime-local" formControlName="remind_at" class="sb-input" />
-              @if (form.controls.remind_at.invalid && submitted()) {
-                <span class="sb-field-error">Pick a valid date &amp; time.</span>
-              }
-            </div>
-            <div class="sb-field">
-              <label for="rem-repeat" class="sb-label">Repeat</label>
-              <select id="rem-repeat" formControlName="repeat_rule" class="sb-select">
-                <option value="none">None</option>
-                <option value="daily">Daily</option>
-                <option value="weekly">Weekly</option>
-                <option value="monthly">Monthly</option>
-              </select>
-            </div>
-            <div class="sb-field sb-form-grid__full">
-              <label for="rem-entity" class="sb-label">Linked to</label>
-              <select id="rem-entity" formControlName="entity_type" class="sb-select">
-                <option value="standalone">Standalone</option>
-                <option value="task">Task</option>
-                <option value="sub_goal">Sub-goal</option>
-                <option value="goal">Goal</option>
-                <option value="habit">Habit</option>
-                <option value="job_application">Job Application</option>
-              </select>
-            </div>
-            <div class="sb-modal__actions sb-form-grid__full">
+            <div class="sb-modal__actions">
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
               <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Reminder</button>
             </div>
@@ -154,10 +179,13 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
   `,
   styles: [
     `
-      .rem-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); flex-wrap: wrap; }
+      .rem-row { display: flex; align-items: center; justify-content: space-between; padding: var(--space-4); flex-wrap: wrap; }
+      .rem-row > * { margin-bottom: 4px; }
       .rem-row--overdue { border-color: rgba(225, 29, 46, 0.36); }
-      .rem-row__main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 4px; }
-      .rem-row__head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+      .rem-row__main { flex: 1; min-width: 220px; display: flex; flex-direction: column; margin-right: 12px; }
+      .rem-row__main > * + * { margin-top: 4px; }
+      .rem-row__head { display: flex; align-items: center; flex-wrap: wrap; }
+      .rem-row__head > * { margin: 0 6px 4px 0; }
       .rem-time { font-size: 0.84rem; font-weight: 600; color: var(--accent-text); }
       .rem-row__actions { flex-wrap: wrap; }
     `
@@ -166,6 +194,7 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
 export class RemindersComponent {
   readonly store = inject(SecondBrainStore);
   readonly notifications = inject(NotificationService);
+  private readonly layout = inject(LayoutService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
@@ -175,6 +204,22 @@ export class RemindersComponent {
     { id: 'upcoming', label: 'Upcoming' },
     { id: 'overdue', label: 'Overdue' },
     { id: 'completed', label: 'Completed' }
+  ];
+
+  readonly repeatOptions: { value: RepeatRule; label: string }[] = [
+    { value: 'none', label: 'Once' },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' }
+  ];
+
+  readonly entityOptions: { value: ReminderEntityType; label: string; icon: IconName }[] = [
+    { value: 'standalone', label: 'Standalone', icon: 'bell' },
+    { value: 'task', label: 'Task', icon: 'check-square' },
+    { value: 'goal', label: 'Goal', icon: 'target' },
+    { value: 'sub_goal', label: 'Sub-goal', icon: 'layers' },
+    { value: 'habit', label: 'Habit', icon: 'flame' },
+    { value: 'job_application', label: 'Job App', icon: 'briefcase' }
   ];
 
   readonly activeTab = signal<ReminderTab>('upcoming');
@@ -207,10 +252,37 @@ export class RemindersComponent {
 
   formatDT = formatDateTime;
 
+  constructor() {
+    effect(() => {
+      if (this.layout.captureIntent() === 'reminder') {
+        this.layout.clearCaptureIntent();
+        this.openCreate();
+      }
+    });
+  }
+
   isOverdue(r: Reminder): boolean {
     if (r.status === 'done') return false;
     const target = r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
     return new Date(target).getTime() < Date.now();
+  }
+
+  applyTimePreset(mode: '30m' | '1h' | 'tonight' | 'tomorrow'): void {
+    const target = new Date();
+    if (mode === '30m') {
+      target.setMinutes(target.getMinutes() + 30, 0, 0);
+    } else if (mode === '1h') {
+      target.setHours(target.getHours() + 1, target.getMinutes(), 0, 0);
+    } else if (mode === 'tonight') {
+      target.setHours(20, 0, 0, 0);
+      if (target.getTime() < Date.now()) {
+        target.setDate(target.getDate() + 1);
+      }
+    } else {
+      target.setDate(target.getDate() + 1);
+      target.setHours(9, 0, 0, 0);
+    }
+    this.form.controls.remind_at.setValue(toLocalDateTimeInput(target.toISOString()));
   }
 
   async askPermission(): Promise<void> {

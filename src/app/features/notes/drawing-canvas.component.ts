@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  OnDestroy,
   effect,
   input,
   output,
@@ -13,12 +14,21 @@ import { DrawingDocument, DrawingPoint, DrawingStroke, DrawingTextBox, DrawingTo
 import { makeId } from '../../core/utils/date.util';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
-const COLORS = ['#d4af37', '#f5d67b', '#c9a86a', '#f5f0e1', '#e11d2e', '#a8a29e', '#6b6660', '#141210'];
+const COLORS = ['#d4af37', '#f5d67b', '#c9a86a', '#faf6ed', '#e11d2e', '#a8a29e', '#6b6660', '#141210'];
 const SIZES = [2, 4, 8, 14];
+
+/**
+ * WebView 83 safe deep clone (replaces structuredClone, which requires Chrome 98+).
+ */
+export function cloneDrawingDoc(doc: DrawingDocument): DrawingDocument {
+  return JSON.parse(JSON.stringify(doc)) as DrawingDocument;
+}
 
 /**
  * Lightweight HTML5 Canvas whiteboard supporting mouse, touch, and stylus input.
  * Persists vector strokes JSON and emits PNG thumbnails for the Notes gallery.
+ * Compatible with Android 11 WebView 83+ (no structuredClone, guarded pointer capture,
+ * non-passive touch listeners to prevent modal scroll hijacking).
  */
 @Component({
   selector: 'app-drawing-canvas',
@@ -28,21 +38,22 @@ const SIZES = [2, 4, 8, 14];
   template: `
     <div class="canvas-shell">
       <div class="canvas-toolbar">
-        <div class="tool-group">
+        <div class="tool-group" role="group" aria-label="Drawing tools">
           @for (t of tools; track t.id) {
             <button
               type="button"
               class="tool-btn"
               [class.tool-btn--active]="tool() === t.id"
               [title]="t.label"
-              (click)="tool.set(t.id)"
+              [attr.aria-label]="t.label"
+              (click)="selectTool(t.id)"
             >
               <app-icon [name]="t.icon" [size]="15" />
             </button>
           }
         </div>
 
-        <div class="tool-group">
+        <div class="tool-group" role="group" aria-label="Stroke colors">
           @for (c of colors; track c) {
             <button
               type="button"
@@ -55,12 +66,13 @@ const SIZES = [2, 4, 8, 14];
           }
         </div>
 
-        <div class="tool-group">
+        <div class="tool-group" role="group" aria-label="Stroke widths">
           @for (s of sizes; track s) {
             <button
               type="button"
               class="tool-btn size-btn"
               [class.tool-btn--active]="strokeSize() === s"
+              [attr.aria-label]="'Brush size ' + s"
               (click)="strokeSize.set(s)"
             >
               {{ s }}
@@ -69,20 +81,20 @@ const SIZES = [2, 4, 8, 14];
         </div>
 
         <div class="tool-group">
-          <button type="button" class="tool-btn" title="Undo" [disabled]="undoStack().length === 0" (click)="undo()">
+          <button type="button" class="tool-btn" title="Undo" aria-label="Undo" [disabled]="undoStack().length === 0" (click)="undo()">
             <app-icon name="undo" [size]="15" />
           </button>
-          <button type="button" class="tool-btn" title="Redo" [disabled]="redoStack().length === 0" (click)="redo()">
+          <button type="button" class="tool-btn" title="Redo" aria-label="Redo" [disabled]="redoStack().length === 0" (click)="redo()">
             <app-icon name="redo" [size]="15" />
           </button>
-          <button type="button" class="tool-btn" title="Zoom out" (click)="zoomBy(-0.2)">
+          <button type="button" class="tool-btn" title="Zoom out" aria-label="Zoom out" (click)="zoomBy(-0.2)">
             <app-icon name="zoom-out" [size]="15" />
           </button>
           <span class="zoom-label tabular-nums">{{ Math.round(zoom() * 100) }}%</span>
-          <button type="button" class="tool-btn" title="Zoom in" (click)="zoomBy(0.2)">
+          <button type="button" class="tool-btn" title="Zoom in" aria-label="Zoom in" (click)="zoomBy(0.2)">
             <app-icon name="zoom-in" [size]="15" />
           </button>
-          <button type="button" class="tool-btn" title="Clear canvas" (click)="clearAll()">
+          <button type="button" class="tool-btn" title="Clear canvas" aria-label="Clear canvas" (click)="clearAll()">
             <app-icon name="trash" [size]="15" />
           </button>
           <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="exportPng()">
@@ -92,7 +104,22 @@ const SIZES = [2, 4, 8, 14];
         </div>
       </div>
 
-      <div class="canvas-viewport">
+      @if (pendingTextPoint()) {
+        <div class="text-bar">
+          <input
+            type="text"
+            class="sb-input text-bar__input"
+            placeholder="Type label text and tap Place..."
+            [value]="pendingTextValue()"
+            (input)="onTextInput($event)"
+            (keydown.enter)="placePendingText($event)"
+          />
+          <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="placePendingText()">Place</button>
+          <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="cancelPendingText()">Cancel</button>
+        </div>
+      }
+
+      <div class="canvas-viewport" #viewportEl>
         <canvas
           #canvasEl
           width="880"
@@ -100,31 +127,42 @@ const SIZES = [2, 4, 8, 14];
           class="draw-canvas"
           (pointerdown)="onPointerDown($event)"
           (pointermove)="onPointerMove($event)"
-          (pointerup)="onPointerUp()"
-          (pointercancel)="onPointerUp()"
+          (pointerup)="onPointerUp($event)"
+          (pointercancel)="onPointerUp($event)"
+          (pointerleave)="onPointerLeave($event)"
         ></canvas>
+      </div>
+      <div class="canvas-hint">
+        <span>{{ activeToolHint() }}</span>
+        <span class="tabular-nums">{{ strokeCount() }} {{ strokeCount() === 1 ? 'stroke' : 'strokes' }}</span>
       </div>
     </div>
   `,
   styles: [
     `
-      .canvas-shell { display: flex; flex-direction: column; gap: var(--space-2); }
-      .canvas-toolbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border-subtle); align-items: center; }
-      .tool-group { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-      .tool-btn { width: 30px; height: 30px; border-radius: 6px; border: 1px solid transparent; display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); }
+      .canvas-shell { display: flex; flex-direction: column; }
+      .canvas-shell > * + * { margin-top: 8px; }
+      .canvas-toolbar { display: flex; flex-wrap: wrap; padding: 6px 8px 2px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border-subtle); align-items: center; }
+      .tool-group { display: inline-flex; align-items: center; flex-wrap: wrap; margin: 0 8px 4px 0; }
+      .tool-group > * + * { margin-left: 3px; }
+      .tool-btn { width: 29px; height: 29px; border-radius: 6px; border: 1px solid transparent; display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); }
       .tool-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
       .tool-btn--active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
       .tool-btn:disabled { opacity: 0.35; }
       .size-btn { font-size: 0.7rem; font-weight: 600; }
       .swatch { width: 20px; height: 20px; border-radius: 999px; border: 2px solid var(--border-default); }
-      .swatch--active { border-color: var(--accent); transform: scale(1.15); }
-      .zoom-label { font-size: 0.75rem; min-width: 38px; text-align: center; color: var(--text-secondary); }
-      .canvas-viewport { overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--border-default); background: #0b0b0b; touch-action: none; display: flex; justify-content: center; }
-      .draw-canvas { width: auto; max-width: 100%; height: auto; max-height: min(44vh, 380px); display: block; touch-action: none; cursor: crosshair; }
+      .swatch--active { border-color: var(--gold-bright); transform: scale(1.12); }
+      .zoom-label { font-size: 0.72rem; min-width: 36px; text-align: center; color: var(--text-secondary); }
+      .text-bar { display: flex; align-items: center; padding: 8px; border-radius: var(--radius-sm); background: var(--accent-soft); border: 1px solid var(--accent-border); }
+      .text-bar__input { flex: 1; min-width: 0; height: 34px; margin-right: 6px; }
+      .text-bar > button + button { margin-left: 4px; }
+      .canvas-viewport { position: relative; overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--border-default); background: #0b0b0b; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; display: flex; justify-content: center; }
+      .draw-canvas { width: 100%; max-width: 880px; height: auto; max-height: min(40vh, 360px); display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+      .canvas-hint { display: flex; align-items: center; justify-content: space-between; font-size: 0.72rem; color: var(--text-muted); }
     `
   ]
 })
-export class DrawingCanvasComponent implements AfterViewInit {
+export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
   readonly initialDoc = input<DrawingDocument | null>(null);
   readonly docChange = output<{ doc: DrawingDocument; thumbnail: string }>();
 
@@ -149,10 +187,14 @@ export class DrawingCanvasComponent implements AfterViewInit {
   readonly color = signal('#d4af37');
   readonly strokeSize = signal(4);
   readonly zoom = signal(1);
+  readonly strokeCount = signal(0);
+  readonly pendingTextPoint = signal<DrawingPoint | null>(null);
+  readonly pendingTextValue = signal('');
 
   private panX = 0;
   private panY = 0;
   private lastPan: DrawingPoint | null = null;
+  private activePointerId: number | null = null;
 
   private doc: DrawingDocument = { version: 1, width: 880, height: 480, strokes: [], texts: [] };
   private activeStroke: DrawingStroke | null = null;
@@ -160,11 +202,16 @@ export class DrawingCanvasComponent implements AfterViewInit {
   readonly redoStack = signal<DrawingDocument[]>([]);
   private initialized = false;
 
+  private readonly touchPreventListener = (event: TouchEvent): void => {
+    event.preventDefault();
+  };
+
   constructor() {
     effect(() => {
       const incoming = this.initialDoc();
       if (incoming && this.initialized) {
-        this.doc = structuredClone(incoming);
+        this.doc = cloneDrawingDoc(incoming);
+        this.strokeCount.set(this.doc.strokes.length + this.doc.texts.length);
         this.render();
       }
     });
@@ -173,16 +220,86 @@ export class DrawingCanvasComponent implements AfterViewInit {
   ngAfterViewInit(): void {
     const incoming = this.initialDoc();
     if (incoming) {
-      this.doc = structuredClone(incoming);
+      this.doc = cloneDrawingDoc(incoming);
+      this.strokeCount.set(this.doc.strokes.length + this.doc.texts.length);
     }
+    const canvas = this.canvasRef().nativeElement;
+    // Prevent Android WebView scrollable modal from intercepting touch drags on the canvas.
+    canvas.addEventListener('touchstart', this.touchPreventListener, { passive: false });
+    canvas.addEventListener('touchmove', this.touchPreventListener, { passive: false });
     this.initialized = true;
     this.render();
   }
 
+  ngOnDestroy(): void {
+    const canvas = this.canvasRef()?.nativeElement;
+    if (canvas) {
+      canvas.removeEventListener('touchstart', this.touchPreventListener);
+      canvas.removeEventListener('touchmove', this.touchPreventListener);
+    }
+  }
+
+  activeToolHint(): string {
+    const active = this.tool();
+    if (active === 'text') return 'Tap anywhere on the canvas to place a label.';
+    if (active === 'pan') return 'Drag to pan the canvas.';
+    return `Tool: ${active} · Drag with finger, stylus, or mouse to draw.`;
+  }
+
+  selectTool(next: DrawingTool): void {
+    this.tool.set(next);
+    if (next !== 'text') {
+      this.cancelPendingText();
+    }
+  }
+
+  onTextInput(event: Event): void {
+    this.pendingTextValue.set((event.target as HTMLInputElement).value);
+  }
+
+  placePendingText(event?: Event): void {
+    event?.preventDefault();
+    const pt = this.pendingTextPoint();
+    const text = this.pendingTextValue().trim();
+    if (!pt || !text) {
+      this.cancelPendingText();
+      return;
+    }
+    this.pushHistory();
+    const box: DrawingTextBox = {
+      id: makeId(),
+      x: pt.x,
+      y: pt.y,
+      text,
+      color: this.color(),
+      fontSize: 20
+    };
+    this.doc.texts.push(box);
+    this.cancelPendingText();
+    this.syncCount();
+    this.render();
+    this.emitUpdate();
+  }
+
+  cancelPendingText(): void {
+    this.pendingTextPoint.set(null);
+    this.pendingTextValue.set('');
+  }
+
   onPointerDown(event: PointerEvent): void {
+    event.preventDefault();
     const canvas = this.canvasRef().nativeElement;
-    canvas.setPointerCapture(event.pointerId);
+    this.activePointerId = event.pointerId;
+    try {
+      if (typeof canvas.setPointerCapture === 'function') {
+        canvas.setPointerCapture(event.pointerId);
+      }
+    } catch {
+      // Some older Android WebViews throw on synthetic/touch pointer capture.
+    }
+
     const pt = this.toCanvasPoint(event);
+    if (!pt) return;
     const activeTool = this.tool();
 
     if (activeTool === 'pan') {
@@ -191,21 +308,8 @@ export class DrawingCanvasComponent implements AfterViewInit {
     }
 
     if (activeTool === 'text') {
-      const text = window.prompt('Enter canvas label:');
-      if (text?.trim()) {
-        this.pushHistory();
-        const box: DrawingTextBox = {
-          id: makeId(),
-          x: pt.x,
-          y: pt.y,
-          text: text.trim(),
-          color: this.color(),
-          fontSize: 18
-        };
-        this.doc.texts.push(box);
-        this.render();
-        this.emitUpdate();
-      }
+      this.pendingTextPoint.set(pt);
+      this.pendingTextValue.set('');
       return;
     }
 
@@ -218,10 +322,13 @@ export class DrawingCanvasComponent implements AfterViewInit {
       opacity: activeTool === 'highlighter' ? 0.3 : 1,
       points: [pt]
     };
+    this.render();
   }
 
   onPointerMove(event: PointerEvent): void {
+    if (this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
     if (this.tool() === 'pan' && this.lastPan) {
+      event.preventDefault();
       this.panX += event.clientX - this.lastPan.x;
       this.panY += event.clientY - this.lastPan.y;
       this.lastPan = { x: event.clientX, y: event.clientY };
@@ -230,7 +337,9 @@ export class DrawingCanvasComponent implements AfterViewInit {
     }
 
     if (!this.activeStroke) return;
+    event.preventDefault();
     const pt = this.toCanvasPoint(event);
+    if (!pt) return;
     if (this.activeStroke.tool === 'pen' || this.activeStroke.tool === 'highlighter' || this.activeStroke.tool === 'eraser') {
       this.activeStroke.points.push(pt);
     } else {
@@ -239,21 +348,47 @@ export class DrawingCanvasComponent implements AfterViewInit {
     this.render();
   }
 
-  onPointerUp(): void {
+  onPointerUp(event?: PointerEvent): void {
+    if (event) {
+      const canvas = this.canvasRef().nativeElement;
+      try {
+        if (typeof canvas.releasePointerCapture === 'function' && canvas.hasPointerCapture?.(event.pointerId)) {
+          canvas.releasePointerCapture(event.pointerId);
+        }
+      } catch {
+        // Ignore uncaptured pointer release errors.
+      }
+    }
+    this.activePointerId = null;
     this.lastPan = null;
     if (!this.activeStroke) return;
     this.doc.strokes.push(this.activeStroke);
     this.activeStroke = null;
+    this.syncCount();
     this.render();
     this.emitUpdate();
+  }
+
+  onPointerLeave(event: PointerEvent): void {
+    const canvas = this.canvasRef().nativeElement;
+    let captured = false;
+    try {
+      captured = Boolean(canvas.hasPointerCapture?.(event.pointerId));
+    } catch {
+      captured = false;
+    }
+    if (!captured && (this.activeStroke || this.lastPan)) {
+      this.onPointerUp(event);
+    }
   }
 
   undo(): void {
     const stack = this.undoStack();
     if (stack.length === 0) return;
-    this.redoStack.update((r) => [...r, structuredClone(this.doc)]);
+    this.redoStack.update((r) => [...r, cloneDrawingDoc(this.doc)]);
     this.doc = stack[stack.length - 1];
     this.undoStack.set(stack.slice(0, -1));
+    this.syncCount();
     this.render();
     this.emitUpdate();
   }
@@ -261,9 +396,10 @@ export class DrawingCanvasComponent implements AfterViewInit {
   redo(): void {
     const stack = this.redoStack();
     if (stack.length === 0) return;
-    this.undoStack.update((u) => [...u, structuredClone(this.doc)]);
+    this.undoStack.update((u) => [...u, cloneDrawingDoc(this.doc)]);
     this.doc = stack[stack.length - 1];
     this.redoStack.set(stack.slice(0, -1));
+    this.syncCount();
     this.render();
     this.emitUpdate();
   }
@@ -271,6 +407,7 @@ export class DrawingCanvasComponent implements AfterViewInit {
   clearAll(): void {
     this.pushHistory();
     this.doc = { version: 1, width: 880, height: 480, strokes: [], texts: [] };
+    this.syncCount();
     this.render();
     this.emitUpdate();
   }
@@ -288,14 +425,19 @@ export class DrawingCanvasComponent implements AfterViewInit {
     a.click();
   }
 
+  private syncCount(): void {
+    this.strokeCount.set(this.doc.strokes.length + this.doc.texts.length);
+  }
+
   private pushHistory(): void {
-    this.undoStack.update((u) => [...u.slice(-24), structuredClone(this.doc)]);
+    this.undoStack.update((u) => [...u.slice(-24), cloneDrawingDoc(this.doc)]);
     this.redoStack.set([]);
   }
 
-  private toCanvasPoint(event: PointerEvent): DrawingPoint {
+  private toCanvasPoint(event: PointerEvent): DrawingPoint | null {
     const canvas = this.canvasRef().nativeElement;
     const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
     const rawX = (event.clientX - rect.left) * scaleX;
@@ -355,8 +497,12 @@ export class DrawingCanvasComponent implements AfterViewInit {
     ctx.beginPath();
     if (stroke.tool === 'pen' || stroke.tool === 'highlighter' || stroke.tool === 'eraser') {
       ctx.moveTo(p0.x, p0.y);
-      for (let i = 1; i < stroke.points.length; i++) {
-        ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+      if (stroke.points.length === 1) {
+        ctx.lineTo(p0.x + 0.5, p0.y + 0.5);
+      } else {
+        for (let i = 1; i < stroke.points.length; i++) {
+          ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+        }
       }
       ctx.stroke();
     } else if (stroke.tool === 'line') {
@@ -390,6 +536,6 @@ export class DrawingCanvasComponent implements AfterViewInit {
 
   private emitUpdate(): void {
     const thumbnail = this.canvasRef().nativeElement.toDataURL('image/png', 0.8);
-    this.docChange.emit({ doc: structuredClone(this.doc), thumbnail });
+    this.docChange.emit({ doc: cloneDrawingDoc(this.doc), thumbnail });
   }
 }

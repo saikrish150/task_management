@@ -1,20 +1,35 @@
-import { Injectable, effect, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
+
+export type CaptureIntent = 'task' | 'goal' | 'reminder' | 'note' | 'drawing' | 'habit';
+
+const CAPTURE_ROUTES: Record<CaptureIntent, string> = {
+  task: '/tasks',
+  goal: '/goals',
+  reminder: '/reminders',
+  note: '/notes',
+  drawing: '/notes',
+  habit: '/habits'
+};
 
 const SIDEBAR_STORAGE_KEY = 'sb_sidebar_collapsed';
 
 /**
  * Coordinates responsive shell UI state: sidebar collapse, mobile overflow menu,
- * command search palette, quick capture menu, and notifications popover.
+ * command search palette, quick capture menu, direct modal capture intents, and notifications popover.
  */
 @Injectable({ providedIn: 'root' })
 export class LayoutService {
+  private readonly router = inject(Router);
+
   readonly isNativeApp = signal<boolean>(Capacitor.isNativePlatform());
   readonly sidebarCollapsed = signal<boolean>(this.readSidebarCollapsed());
   readonly mobileMenuOpen = signal<boolean>(false);
   readonly searchOpen = signal<boolean>(false);
   readonly quickCaptureOpen = signal<boolean>(false);
   readonly notificationsOpen = signal<boolean>(false);
+  readonly captureIntent = signal<CaptureIntent | null>(null);
 
   constructor() {
     effect(() => {
@@ -75,6 +90,22 @@ export class LayoutService {
     this.searchOpen.set(false);
     this.quickCaptureOpen.set(false);
     this.notificationsOpen.set(false);
+  }
+
+  /**
+   * Navigates straight to the owning feature route and signals it to open its create/edit popup immediately.
+   */
+  openCapture(intent: CaptureIntent): void {
+    this.closeAllOverlays();
+    const targetRoute = CAPTURE_ROUTES[intent];
+    this.captureIntent.set(intent);
+    if (!this.router.url.startsWith(targetRoute)) {
+      void this.router.navigateByUrl(targetRoute);
+    }
+  }
+
+  clearCaptureIntent(): void {
+    this.captureIntent.set(null);
   }
 
   private readSidebarCollapsed(): boolean {

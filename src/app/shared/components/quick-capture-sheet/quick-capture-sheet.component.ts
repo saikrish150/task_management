@@ -1,53 +1,51 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
-import { LayoutService } from '../../../core/services/layout.service';
-import { ToastService } from '../../../core/services/toast.service';
+import { CaptureIntent, LayoutService } from '../../../core/services/layout.service';
 import { IconName } from '../../../core/models/navigation.model';
 import { AppIconComponent } from '../icon/icon.component';
 
 interface CaptureOption {
-  id: string;
+  id: CaptureIntent;
   label: string;
   description: string;
   icon: IconName;
-  route: string;
 }
 
 const CAPTURE_OPTIONS: CaptureOption[] = [
   {
     id: 'task',
     label: 'New Task',
-    description: 'Add a standalone task or link to a sub-goal',
-    icon: 'check-square',
-    route: '/tasks'
+    description: 'Open popup with priority cards, reminder, note & subtasks',
+    icon: 'check-square'
+  },
+  {
+    id: 'habit',
+    label: 'New Habit',
+    description: 'Track a daily check-in habit and streak',
+    icon: 'flame'
   },
   {
     id: 'goal',
     label: 'New Goal',
     description: 'Create an outcome with measurable sub-goals',
-    icon: 'target',
-    route: '/goals'
+    icon: 'target'
   },
   {
     id: 'reminder',
     label: 'New Reminder',
     description: 'Schedule a timed alert or follow-up',
-    icon: 'bell',
-    route: '/reminders'
+    icon: 'bell'
   },
   {
     id: 'note',
     label: 'New Note',
-    description: 'Write markdown notes linked to goals or areas',
-    icon: 'file-text',
-    route: '/notes'
+    description: 'Write markdown notes with tags and area links',
+    icon: 'file-text'
   },
   {
     id: 'drawing',
     label: 'New Drawing Note',
-    description: 'Sketch diagrams and architecture on canvas',
-    icon: 'pen-tool',
-    route: '/notes'
+    description: 'Open sketch canvas directly for diagrams & notes',
+    icon: 'pen-tool'
   }
 ];
 
@@ -224,14 +222,9 @@ const CAPTURE_OPTIONS: CaptureOption[] = [
 })
 export class QuickCaptureSheetComponent {
   readonly layout = inject(LayoutService);
-  private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
-
   readonly options = CAPTURE_OPTIONS;
 
   selectOption(option: CaptureOption): void {
-    this.layout.closeQuickCapture();
-    void this.router.navigateByUrl(option.route);
-    this.toast.info(`Opened ${option.label}`, `Ready to capture in ${option.route.replace('/', '')}.`);
+    this.layout.openCapture(option.id);
   }
 }

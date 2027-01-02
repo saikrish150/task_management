@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Habit } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
@@ -122,17 +122,32 @@ import { NativeHabitsComponent } from './native-habits.component';
               <label for="hab-desc" class="sb-label">Description</label>
               <textarea id="hab-desc" rows="2" formControlName="description" class="sb-textarea"></textarea>
             </div>
-            <div class="sb-field">
+            <div class="sb-field sb-form-grid__full">
               <label for="hab-time" class="sb-label">Daily reminder time</label>
+              <div class="sb-preset-chips" style="margin-top: 0; margin-bottom: 8px">
+                @for (pt of timePresets; track pt.value) {
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" [class.sb-choice-chip--active]="form.controls.reminder_time.value === pt.value" (click)="form.controls.reminder_time.setValue(pt.value)">{{ pt.label }}</button>
+                }
+                @if (form.controls.reminder_time.value) {
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="form.controls.reminder_time.setValue('')">Off</button>
+                }
+              </div>
               <input id="hab-time" type="time" formControlName="reminder_time" class="sb-input" />
             </div>
-            <div class="sb-field">
-              <label for="hab-area" class="sb-label">Area</label>
-              <select id="hab-area" formControlName="area_id" class="sb-select">
-                <option value="">No area</option>
-                @for (a of store.areas(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
-              </select>
-            </div>
+            @if (store.areas().length > 0) {
+              <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Area</span>
+                <div class="sb-choice-row">
+                  <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="!form.controls.area_id.value" (click)="form.controls.area_id.setValue('')">None</button>
+                  @for (a of store.areas(); track a.id) {
+                    <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="form.controls.area_id.value === a.id" (click)="form.controls.area_id.setValue(a.id)">
+                      <span class="sb-area-dot" [style.background]="a.color"></span>
+                      <span>{{ a.name }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
             <div class="sb-modal__actions sb-form-grid__full">
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
               <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Habit</button>
@@ -173,10 +188,26 @@ export class HabitsComponent {
   readonly today = toIsoDate();
   readonly last7 = getLastNDates(7);
   readonly activeHabits = computed(() => this.store.habits().filter((h) => !h.is_archived));
+  readonly timePresets = [
+    { value: '06:30', label: '6:30 AM' },
+    { value: '08:00', label: '8:00 AM' },
+    { value: '12:30', label: '12:30 PM' },
+    { value: '18:00', label: '6:00 PM' },
+    { value: '21:00', label: '9:00 PM' }
+  ];
 
   readonly modalOpen = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly submitted = signal(false);
+
+  constructor() {
+    effect(() => {
+      if (!this.layout.isNativeApp() && this.layout.captureIntent() === 'habit') {
+        this.layout.clearCaptureIntent();
+        this.openCreate();
+      }
+    });
+  }
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(2)]],

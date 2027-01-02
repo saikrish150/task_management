@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Habit, Reminder } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
+import { LayoutService } from '../../core/services/layout.service';
 import { ToastService } from '../../core/services/toast.service';
 import { formatDateTime, formatShortDate, getLastNDates, toIsoDate } from '../../core/utils/date.util';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -118,7 +119,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
       <section>
         <div class="m-sec-head">
           <h2>Reminders</h2>
-          <a routerLink="/reminders" class="m-sec-link">+ Add</a>
+          <button type="button" class="m-sec-link" (click)="layout.openCapture('reminder')">+ Add</button>
         </div>
         <div class="m-list-card">
           @if (previewReminders().length === 0) {
@@ -191,17 +192,32 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
               <label for="hab-desc" class="sb-label">Description</label>
               <textarea id="hab-desc" rows="2" formControlName="description" class="sb-textarea" placeholder="e.g. 10 pages daily"></textarea>
             </div>
-            <div class="sb-field">
+            <div class="sb-field sb-form-grid__full">
               <label for="hab-time" class="sb-label">Daily reminder time</label>
+              <div class="sb-preset-chips" style="margin-top: 0; margin-bottom: 8px">
+                @for (pt of timePresets; track pt.value) {
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" [class.sb-choice-chip--active]="form.controls.reminder_time.value === pt.value" (click)="form.controls.reminder_time.setValue(pt.value)">{{ pt.label }}</button>
+                }
+                @if (form.controls.reminder_time.value) {
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="form.controls.reminder_time.setValue('')">Off</button>
+                }
+              </div>
               <input id="hab-time" type="time" formControlName="reminder_time" class="sb-input" />
             </div>
-            <div class="sb-field">
-              <label for="hab-area" class="sb-label">Area</label>
-              <select id="hab-area" formControlName="area_id" class="sb-select">
-                <option value="">No area</option>
-                @for (a of store.areas(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
-              </select>
-            </div>
+            @if (store.areas().length > 0) {
+              <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Area</span>
+                <div class="sb-choice-row">
+                  <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="!form.controls.area_id.value" (click)="form.controls.area_id.setValue('')">None</button>
+                  @for (a of store.areas(); track a.id) {
+                    <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="form.controls.area_id.value === a.id" (click)="form.controls.area_id.setValue(a.id)">
+                      <span class="sb-area-dot" [style.background]="a.color"></span>
+                      <span>{{ a.name }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
             <div class="sb-modal__actions sb-form-grid__full">
               @if (editingId(); as eid) {
                 <button type="button" class="sb-btn sb-btn--danger sb-btn--sm" style="margin-right:auto" (click)="deleteHabitById(eid)">Delete</button>
@@ -218,9 +234,27 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
 })
 export class NativeHabitsComponent {
   readonly store = inject(SecondBrainStore);
+  readonly layout = inject(LayoutService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
+
+  readonly timePresets = [
+    { value: '06:30', label: '6:30 AM' },
+    { value: '08:00', label: '8:00 AM' },
+    { value: '12:30', label: '12:30 PM' },
+    { value: '18:00', label: '6:00 PM' },
+    { value: '21:00', label: '9:00 PM' }
+  ];
+
+  constructor() {
+    effect(() => {
+      if (this.layout.captureIntent() === 'habit') {
+        this.layout.clearCaptureIntent();
+        this.openCreate();
+      }
+    });
+  }
 
   readonly today = toIsoDate();
   readonly last7 = getLastNDates(7);

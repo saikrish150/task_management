@@ -6,7 +6,7 @@ import { Project, TaskStatus } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
-import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
+import { addDays, formatShortDate, isOverdueDate, toIsoDate } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
@@ -128,19 +128,37 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
               <label for="proj-desc" class="sb-label">Description</label>
               <textarea id="proj-desc" rows="2" formControlName="description" class="sb-textarea"></textarea>
             </div>
-            <div class="sb-field">
-              <label for="proj-status" class="sb-label">Status</label>
-              <select id="proj-status" formControlName="status" class="sb-select">
-                @for (col of columns; track col.id) { <option [value]="col.id">{{ col.label }}</option> }
-              </select>
+            <div class="sb-field sb-form-grid__full">
+              <span class="sb-label">Stage</span>
+              <div class="sb-step-track" role="radiogroup" aria-label="Project stage">
+                @for (col of columns; track col.id) {
+                  <button
+                    type="button"
+                    class="sb-step-pill"
+                    [class.sb-step-pill--active]="form.controls.status.value === col.id"
+                    [class.sb-step-pill--gold]="col.id === 'done'"
+                    (click)="form.controls.status.setValue(col.id)"
+                  >
+                    <span class="sb-step-pill__dot"></span>
+                    <span>{{ col.label === 'In Progress' ? 'Active' : col.label }}</span>
+                  </button>
+                }
+              </div>
             </div>
-            <div class="sb-field">
-              <label for="proj-area" class="sb-label">Area</label>
-              <select id="proj-area" formControlName="area_id" class="sb-select">
-                <option value="">No area</option>
-                @for (a of store.areas(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
-              </select>
-            </div>
+            @if (store.areas().length > 0) {
+              <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Area</span>
+                <div class="sb-choice-row">
+                  <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="!form.controls.area_id.value" (click)="form.controls.area_id.setValue('')">None</button>
+                  @for (a of store.areas(); track a.id) {
+                    <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="form.controls.area_id.value === a.id" (click)="form.controls.area_id.setValue(a.id)">
+                      <span class="sb-area-dot" [style.background]="a.color"></span>
+                      <span>{{ a.name }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
             <div class="sb-field">
               <label for="proj-start" class="sb-label">Start date</label>
               <input id="proj-start" type="date" formControlName="start_date" class="sb-input" />
@@ -148,6 +166,15 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
             <div class="sb-field">
               <label for="proj-end" class="sb-label">End date</label>
               <input id="proj-end" type="date" formControlName="end_date" class="sb-input" />
+            </div>
+            <div class="sb-field sb-form-grid__full">
+              <div class="sb-preset-chips" style="margin-top: 0">
+                <span class="sb-muted" style="margin-right: 8px; line-height: 26px">Quick sprint:</span>
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyDuration(7)">1 week</button>
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyDuration(14)">2 weeks</button>
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyDuration(30)">1 month</button>
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyDuration(90)">3 months</button>
+              </div>
             </div>
             <div class="sb-modal__actions sb-form-grid__full">
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
@@ -210,6 +237,12 @@ export class ProjectsComponent {
 
   getAreaName(areaId: string | null): string {
     return areaId ? this.store.areas().find((a) => a.id === areaId)?.name ?? '' : '';
+  }
+
+  applyDuration(days: number): void {
+    const start = this.form.controls.start_date.value || toIsoDate();
+    this.form.controls.start_date.setValue(start);
+    this.form.controls.end_date.setValue(addDays(start, days));
   }
 
   projectsInColumn(status: TaskStatus): Project[] {

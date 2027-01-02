@@ -4,7 +4,7 @@ import { JobApplication, JobStatus } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { ToastService } from '../../core/services/toast.service';
-import { formatShortDate, isOverdueDate, toIsoDate } from '../../core/utils/date.util';
+import { addDays, formatShortDate, isOverdueDate, toIsoDate } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
@@ -111,18 +111,27 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
               <input id="job-role" type="text" formControlName="role" class="sb-input" />
               @if (form.controls.role.invalid && submitted()) { <span class="sb-field-error">Required.</span> }
             </div>
-            <div class="sb-field">
+            <div class="sb-field sb-form-grid__full">
               <label for="job-loc" class="sb-label">Location</label>
               <input id="job-loc" type="text" formControlName="location" class="sb-input" placeholder="Remote / Hybrid" />
             </div>
-            <div class="sb-field">
-              <label for="job-status" class="sb-label">Status</label>
-              <select id="job-status" formControlName="status" class="sb-select">
-                <option value="applied">Applied</option>
-                <option value="interview">Interview</option>
-                <option value="offer">Offer</option>
-                <option value="rejected">Rejected</option>
-              </select>
+            <div class="sb-field sb-form-grid__full">
+              <span class="sb-label">Pipeline stage</span>
+              <div class="sb-step-track" role="radiogroup" aria-label="Application status">
+                @for (st of jobStages; track st.id) {
+                  <button
+                    type="button"
+                    class="sb-step-pill"
+                    [class.sb-step-pill--active]="form.controls.status.value === st.id"
+                    [class.sb-step-pill--gold]="st.id === 'offer'"
+                    [class.sb-step-pill--danger]="st.id === 'rejected'"
+                    (click)="form.controls.status.setValue(st.id)"
+                  >
+                    <span class="sb-step-pill__dot"></span>
+                    <span>{{ st.label }}</span>
+                  </button>
+                }
+              </div>
             </div>
             <div class="sb-field">
               <label for="job-date" class="sb-label">Date applied</label>
@@ -131,6 +140,14 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
             <div class="sb-field">
               <label for="job-follow" class="sb-label">Follow-up date</label>
               <input id="job-follow" type="date" formControlName="follow_up_date" class="sb-input" />
+              <div class="sb-preset-chips">
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setFollowUp(3)">+3d</button>
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setFollowUp(7)">+7d</button>
+                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setFollowUp(14)">+14d</button>
+                @if (form.controls.follow_up_date.value) {
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="form.controls.follow_up_date.setValue('')">Clear</button>
+                }
+              </div>
             </div>
             <div class="sb-field sb-form-grid__full">
               <label for="job-url" class="sb-label">Job posting URL</label>
@@ -179,6 +196,18 @@ export class JobsComponent {
     { id: 'offer', label: 'Offer' },
     { id: 'rejected', label: 'Rejected' }
   ];
+
+  readonly jobStages: { id: JobStatus; label: string }[] = [
+    { id: 'applied', label: 'Applied' },
+    { id: 'interview', label: 'Interview' },
+    { id: 'offer', label: 'Offer' },
+    { id: 'rejected', label: 'Rejected' }
+  ];
+
+  setFollowUp(days: number): void {
+    const base = this.form.controls.applied_date.value || toIsoDate();
+    this.form.controls.follow_up_date.setValue(addDays(base, days));
+  }
 
   readonly statusFilter = signal<'all' | JobStatus>('all');
   readonly modalOpen = signal(false);

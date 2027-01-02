@@ -77,8 +77,24 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
               <textarea id="area-desc" rows="2" formControlName="description" class="sb-textarea"></textarea>
             </div>
             <div class="sb-field sb-form-grid__full">
-              <label for="area-color" class="sb-label">Color</label>
-              <input id="area-color" type="color" formControlName="color" class="sb-input color-input" />
+              <span class="sb-label">Accent Color</span>
+              <div class="sb-swatch-grid">
+                @for (sw of colorPalette; track sw) {
+                  <button
+                    type="button"
+                    class="sb-color-swatch"
+                    [class.sb-color-swatch--active]="form.controls.color.value.toLowerCase() === sw.toLowerCase()"
+                    [style.background]="sw"
+                    [attr.aria-label]="'Select color ' + sw"
+                    (click)="form.controls.color.setValue(sw)"
+                  >
+                    @if (form.controls.color.value.toLowerCase() === sw.toLowerCase()) {
+                      <app-icon name="check" [size]="14" [strokeWidth]="3" />
+                    }
+                  </button>
+                }
+                <input id="area-color" type="color" formControlName="color" class="color-picker-dot" aria-label="Custom color" />
+              </div>
             </div>
             <div class="sb-modal__actions sb-form-grid__full">
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
@@ -96,7 +112,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
       .area-card__title { flex: 1; font-size: 1rem; }
       .area-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
       .area-card__stats { display: flex; gap: 6px; flex-wrap: wrap; }
-      .color-input { height: 42px; padding: 4px; }
+      .color-picker-dot { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--border-default); background: transparent; cursor: pointer; margin: 0 8px 8px 0; }
     `
   ]
 })
@@ -105,6 +121,8 @@ export class AreasComponent {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
+
+  readonly colorPalette = ['#c9a86a', '#e6cc8c', '#b8860b', '#e5484d', '#10b981', '#60a5fa', '#a78bfa', '#9c9588'];
 
   readonly modalOpen = signal(false);
   readonly editingId = signal<string | null>(null);

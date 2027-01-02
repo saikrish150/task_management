@@ -16,6 +16,8 @@ import { ReviewComponent } from './features/review/review.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { GoalsComponent } from './features/goals/goals.component';
 import { HabitsComponent } from './features/habits/habits.component';
+import { TasksComponent } from './features/tasks/tasks.component';
+import { cloneDrawingDoc } from './features/notes/drawing-canvas.component';
 import { ConfirmDialogService } from './core/services/confirm-dialog.service';
 import { getStartOfWeek } from './core/utils/date.util';
 import { routes } from './app.routes';
@@ -289,8 +291,11 @@ describe('Second Brain — Full Functional Test Suite', () => {
     layout.isNativeApp.set(true);
     const dashNative = TestBed.createComponent(DashboardComponent);
     dashNative.detectChanges();
-    expect(dashNative.nativeElement.textContent).toContain('Today');
-    expect(dashNative.nativeElement.textContent).toContain('Weekly Activity');
+    expect(dashNative.nativeElement.textContent).toContain('Daily Habits');
+    expect(dashNative.nativeElement.textContent).toContain('Goals');
+    expect(dashNative.nativeElement.textContent).toContain('Overdue');
+    expect(dashNative.nativeElement.textContent).toContain('Weekly Progress');
+    expect(dashNative.nativeElement.textContent).not.toContain('Daily Focus');
 
     const goalsNative = TestBed.createComponent(GoalsComponent);
     goalsNative.detectChanges();
@@ -304,7 +309,63 @@ describe('Second Brain — Full Functional Test Suite', () => {
     layout.isNativeApp.set(false);
     const dashWeb = TestBed.createComponent(DashboardComponent);
     dashWeb.detectChanges();
+    expect(dashWeb.nativeElement.textContent).toContain('Daily Habits');
+    expect(dashWeb.nativeElement.textContent).toContain('Goals Overview');
     expect(dashWeb.nativeElement.textContent).toContain('Weekly Progress');
-    expect(dashWeb.nativeElement.textContent).toContain('Progress Overview');
+    expect(dashWeb.nativeElement.textContent).not.toContain('Daily Focus');
+  });
+
+  it('cloneDrawingDoc deep-clones strokes and texts without structuredClone (WebView 83 safe)', () => {
+    const original = {
+      version: 1,
+      width: 880,
+      height: 480,
+      strokes: [{ id: 's1', tool: 'pen' as const, color: '#d4af37', size: 4, points: [{ x: 10, y: 20 }] }],
+      texts: [{ id: 't1', x: 50, y: 60, text: 'API', color: '#faf6ed', fontSize: 20 }]
+    };
+    const copy = cloneDrawingDoc(original);
+    copy.strokes[0].points.push({ x: 30, y: 40 });
+    copy.texts[0].text = 'DB';
+    expect(original.strokes[0].points.length).toBe(1);
+    expect(original.texts[0].text).toBe('API');
+  });
+
+  it('LayoutService.openCapture opens TasksComponent modal directly and saves reminder, note, and draft subtasks', async () => {
+    const layout = TestBed.inject(LayoutService);
+    const { store } = enableIsolatedStoreMode();
+    store.loaded.set(true);
+
+    const fix = TestBed.createComponent(TasksComponent);
+    fix.detectChanges();
+    layout.openCapture('task');
+    TestBed.flushEffects();
+    fix.detectChanges();
+    expect(fix.componentInstance.modalOpen()).toBeTrue();
+    expect(layout.captureIntent()).toBeNull();
+
+    fix.componentInstance.form.patchValue({
+      title: 'Ship Auth Guard',
+      description: 'Verify protected routes',
+      priority: 'high',
+      status: 'planned',
+      due_date: toIsoDate()
+    });
+    fix.componentInstance.draftSubtasks.set(['Write guard test', 'Check redirect URL']);
+    fix.componentInstance.reminderEnabled.set(true);
+    fix.componentInstance.setReminderPreset('1h');
+    fix.componentInstance.reminderRepeat.set('daily');
+    fix.componentInstance.noteEnabled.set(true);
+    fix.componentInstance.noteMode.set('new');
+    fix.componentInstance.newNoteTitle.set('Auth Guard Notes');
+    fix.componentInstance.newNoteContent.set('Ensure unauthenticated users hit /auth/login');
+
+    await fix.componentInstance.saveTask();
+
+    const createdTask = store.tasks().find((t) => t.title === 'Ship Auth Guard');
+    expect(createdTask).toBeTruthy();
+    expect(store.checklistItems().filter((c) => c.task_id === createdTask!.id).length).toBe(2);
+    expect(store.reminders().some((r) => r.entity_type === 'task' && r.entity_id === createdTask!.id && r.repeat_rule === 'daily')).toBeTrue();
+    expect(store.notes().some((n) => n.task_id === createdTask!.id && n.title === 'Auth Guard Notes')).toBeTrue();
+    expect(fix.componentInstance.modalOpen()).toBeFalse();
   });
 });
