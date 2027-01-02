@@ -7,7 +7,7 @@ export const STARTER_AREAS = [
   { name: 'Investing', description: 'Long-term portfolio, SIPs, and financial planning.', color: '#b8860b', icon: 'layers' },
   { name: 'Learning', description: 'Angular, Java, Spring Boot, DSA, and system design.', color: '#f5d67b', icon: 'sparkles' },
   { name: 'Personal', description: 'Life admin, errands, relationships, and routines.', color: '#a8a29e', icon: 'home' },
-  { name: 'Trading', description: 'Market review, risk rules, and journal.', color: '#e11d2e', icon: 'target' },
+  { name: 'Trading', description: 'Market review, risk rules, and journal.', color: '#8fa89b', icon: 'target' },
   { name: 'Travel', description: 'Trip planning, packing lists, and bucket list.', color: '#6b6660', icon: 'calendar' }
 ] as const;
 

@@ -76,8 +76,8 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
             <button type="button" class="m-sec-link" (click)="layout.openCapture('task')">+ Add</button>
           </div>
           <div class="home-task-tabs" role="tablist">
-            <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'all'" (click)="taskTab.set('all')">
-              All <span class="tabular-nums">{{ openTasksTotal() }}</span>
+            <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'all'" (click)="taskTab.set('all')" title="Overdue + Today + Next week">
+              In View <span class="tabular-nums">{{ openTasksTotal() }}</span>
             </button>
             <button
               type="button"
@@ -94,6 +94,11 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
             <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'upcoming'" (click)="taskTab.set('upcoming')">
               Upcoming / Inbox <span class="tabular-nums">{{ upcomingAndInboxTasks().length }}</span>
             </button>
+            @if (allOpenTasksCount() > openTasksTotal()) {
+              <a routerLink="/tasks" class="sb-section-link tabular-nums" style="margin:0 0 6px 6px;font-size:0.74rem">
+                +{{ allOpenTasksCount() - openTasksTotal() }} more open ({{ allOpenTasksCount() }} total) →
+              </a>
+            }
           </div>
 
           @if (taskSections().length === 0) {
@@ -171,7 +176,8 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                       }
                       <span
                         class="m-row__dot"
-                        [class.m-row__dot--red]="overdue || t.priority === 'high'"
+                        [class.m-row__dot--red]="overdue"
+                        [class.m-row__dot--high]="!overdue && t.priority === 'high'"
                         [class.m-row__dot--gold]="!overdue && t.priority === 'medium'"
                         [class.m-row__dot--low]="!overdue && t.priority === 'low'"
                       ></span>
@@ -201,7 +207,7 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
               <ul class="donut-legend">
                 <li><span class="dot dot--gold"></span><span>Goals avg</span><strong class="tabular-nums">{{ overallGoalPct() }}%</strong></li>
                 <li><span class="dot dot--champagne"></span><span>Habits</span><strong class="tabular-nums">{{ store.todayHabitCompletionPct() }}%</strong></li>
-                <li><span class="dot dot--red"></span><span>Overdue</span><strong class="tabular-nums">{{ overdueTasks().length }}</strong></li>
+                <li><span class="dot" [class.dot--red]="overdueTasks().length > 0" [class.dot--muted]="overdueTasks().length === 0"></span><span>Overdue</span><strong class="tabular-nums">{{ overdueTasks().length }}</strong></li>
               </ul>
             </div>
           </div>
@@ -415,6 +421,9 @@ export class NativeTodayComponent {
   );
   readonly openTasksTotal = computed(
     () => this.overdueTasks().length + this.todayTasksList().length + this.upcomingAndInboxTasks().length
+  );
+  readonly allOpenTasksCount = computed(
+    () => this.store.tasks().filter((t) => t.status !== 'done').length
   );
 
   readonly taskSections = computed(() => {

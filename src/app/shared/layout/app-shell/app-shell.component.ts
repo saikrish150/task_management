@@ -88,7 +88,7 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
                   @if (layout.isNativeApp()) {
                     <span class="topbar__notif-dot" [style.background]="store.overdueTasksCount() > 0 ? 'var(--red)' : 'var(--gold-metallic)'" aria-label="Pending alerts"></span>
                   } @else {
-                    <span class="topbar__notif-badge tabular-nums">{{ store.alertBadgeCount() }}</span>
+                    <span class="topbar__notif-badge tabular-nums" [class.topbar__notif-badge--overdue]="store.overdueTasksCount() > 0">{{ store.alertBadgeCount() }}</span>
                   }
                 }
               </button>
@@ -214,7 +214,8 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
       .topbar__kbd { margin-left: 6px; }
       .topbar__capture { @media (max-width: 639px) { width: 36px; padding: 0; } }
       .topbar__notif-wrap, .topbar__notif-btn { position: relative; }
-      .topbar__notif-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--red); color: #fff; font-size: .625rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+      .topbar__notif-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--gold-champagne); color: #11110f; font-size: .625rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+      .topbar__notif-badge--overdue { background: var(--red); color: #fff; }
       .topbar__notif-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 999px; background: var(--gold-metallic); border: 1.5px solid var(--bg-canvas); }
     `
   ]

@@ -861,7 +861,8 @@ export class SecondBrainStore {
     if (!existing) {
       return;
     }
-    await this.updateReminder(id, { status: 'done', snoozed_until: null });
+    // Preserve snoozed_until so Done reminders display the snoozed time they were completed at.
+    await this.updateReminder(id, { status: 'done' });
 
     if (existing.repeat_rule !== 'none') {
       const next = new Date(existing.remind_at);

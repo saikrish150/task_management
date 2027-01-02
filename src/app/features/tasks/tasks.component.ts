@@ -121,13 +121,14 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
           </select>
         </div>
 
-        @if (filteredTasks().length === 0 && displayMode() === 'list') {
+        @if (filteredTasks().length === 0) {
           <app-empty-state
-            icon="check-square"
-            [title]="searchQuery().trim() ? 'No matching tasks' : 'No tasks in this view'"
-            description="Add a standalone task or link it to a sub-goal, reminder, and note."
-            actionLabel="Add Task"
-            (action)="openCreate()"
+            [icon]="hasActiveSearchOrFilter() ? 'search' : 'check-square'"
+            [title]="searchQuery().trim() ? 'No matching tasks' : hasActiveSearchOrFilter() ? 'No tasks match your filters' : 'No tasks in this view'"
+            [description]="searchQuery().trim() ? 'No tasks matched your search. Clear filters to see all tasks.' : 'Add a standalone task or link it to a sub-goal, reminder, and note.'"
+            [actionLabel]="hasActiveSearchOrFilter() ? 'Clear Search & Filters' : 'Add Task'"
+            [actionIcon]="hasActiveSearchOrFilter() ? 'x' : 'plus'"
+            (action)="hasActiveSearchOrFilter() ? clearFilters() : openCreate()"
           />
         } @else if (displayMode() === 'board') {
           <div class="sb-task-board" aria-label="Task Kanban board">
@@ -235,7 +236,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                         <div class="sb-task-kcard__foot">
                           <span
                             class="sb-badge"
-                            [class.sb-badge--danger]="task.priority === 'high'"
+                            [class.sb-badge--high]="task.priority === 'high'"
                             [class.sb-badge--accent]="task.priority === 'medium'"
                             [class.sb-badge--low]="task.priority === 'low'"
                             style="text-transform:capitalize"
@@ -343,7 +344,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
 
                   <span
                     class="sb-badge"
-                    [class.sb-badge--danger]="task.priority === 'high'"
+                    [class.sb-badge--high]="task.priority === 'high'"
                     [class.sb-badge--accent]="task.priority === 'medium'"
                     [class.sb-badge--low]="task.priority === 'low'"
                     style="align-self:center;text-transform:capitalize"
@@ -412,7 +413,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
             <ul class="donut-legend">
               <li><span class="dot dot--gold"></span><span>Completed</span><strong class="tabular-nums">{{ doneCount() }}</strong></li>
               <li><span class="dot dot--champagne"></span><span>Active</span><strong class="tabular-nums">{{ activeCount() }}</strong></li>
-              <li><span class="dot dot--red"></span><span>Overdue</span><strong class="tabular-nums">{{ overdueCount() }}</strong></li>
+              <li><span class="dot" [class.dot--red]="overdueCount() > 0" [class.dot--muted]="overdueCount() === 0"></span><span>Overdue</span><strong class="tabular-nums">{{ overdueCount() }}</strong></li>
             </ul>
           </div>
         </section>
@@ -440,7 +441,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                 <app-icon name="sparkles" [size]="15" style="color:var(--accent-text);margin-right:6px" />
                 <h2>Focus Next</h2>
               </div>
-              <span class="sb-badge" [class.sb-badge--danger]="next.priority === 'high'" [class.sb-badge--accent]="next.priority === 'medium'" [class.sb-badge--neutral]="next.priority === 'low'">{{ next.priority }}</span>
+              <span class="sb-badge" [class.sb-badge--high]="next.priority === 'high'" [class.sb-badge--accent]="next.priority === 'medium'" [class.sb-badge--low]="next.priority === 'low'">{{ next.priority }}</span>
             </div>
             <strong style="font-size:0.9rem;display:block;margin-bottom:4px">{{ next.title }}</strong>
             <small class="sb-muted">{{ next.due_date ? formatDate(next.due_date) : 'No due date' }}{{ next.due_time ? ' · ' + next.due_time.slice(0, 5) : '' }}</small>
@@ -993,8 +994,20 @@ export class TasksComponent {
 
   readonly headerSubtitle = computed(() => {
     const dueToday = this.store.tasks().filter((t) => t.due_date === this.todayIso && t.status !== 'done').length;
-    return `${this.activeCount()} open · ${dueToday} due today`;
+    return `${this.activeCount()} open · ${this.doneCount()} done · ${this.store.tasks().length} total · ${dueToday} due today`;
   });
+
+  hasActiveSearchOrFilter(): boolean {
+    return Boolean(this.searchQuery().trim() || this.goalFilter() || this.projectFilter() || this.priorityFilter() || this.statusFilter());
+  }
+
+  clearFilters(): void {
+    this.searchQuery.set('');
+    this.goalFilter.set('');
+    this.projectFilter.set('');
+    this.priorityFilter.set('');
+    this.statusFilter.set('');
+  }
 
   readonly monthLabel = computed(() =>
     new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date())

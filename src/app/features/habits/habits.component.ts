@@ -48,7 +48,7 @@ const HABIT_COLORS = ['#c9a86a', '#e6cc8c', '#10b981', '#60a5fa', '#a78bfa', '#e
           <app-progress-ring [percent]="weeklyPct()" [size]="92" [strokeWidth]="8.5" subLabel="7-day avg" />
           <div class="sb-habit-metrics">
             <div class="sb-habit-metric">
-              <strong class="tabular-nums"><app-icon name="flame" [size]="18" class="sb-streak-flame" />{{ bestStreak() }}</strong>
+              <strong class="tabular-nums"><app-icon name="flame" [size]="18" class="sb-streak-flame" [class.sb-streak-flame--zero]="bestStreak() === 0" />{{ bestStreak() }}</strong>
               <span>best streak</span>
             </div>
             <div class="sb-habit-metric">
@@ -87,7 +87,9 @@ const HABIT_COLORS = ['#c9a86a', '#e6cc8c', '#10b981', '#60a5fa', '#a78bfa', '#e
                 </span>
                 <div class="h-matrix__text" (click)="openEdit(h)">
                   <strong>{{ h.title }}</strong>
-                  <small class="sb-muted">{{ pref.frequency }}{{ h.reminder_time ? ' · ' + h.reminder_time.slice(0, 5) : '' }}</small>
+                  <small class="sb-muted">
+                    {{ pref.frequency }}{{ h.reminder_time ? ' · ' + h.reminder_time.slice(0, 5) : '' }}{{ goalTitleFor(pref.goalId) ? ' · ' + goalTitleFor(pref.goalId) : '' }}
+                  </small>
                 </div>
               </div>
 
@@ -106,7 +108,7 @@ const HABIT_COLORS = ['#c9a86a', '#e6cc8c', '#10b981', '#60a5fa', '#a78bfa', '#e
               </div>
 
               <span class="streak-chip tabular-nums" style="justify-content:center">
-                <app-icon name="flame" [size]="13" class="sb-streak-flame" />{{ store.getHabitStreak(h.id) }}
+                <app-icon name="flame" [size]="13" class="sb-streak-flame" [class.sb-streak-flame--zero]="store.getHabitStreak(h.id) === 0" />{{ store.getHabitStreak(h.id) }}
               </span>
 
               <div class="sb-row-actions" style="justify-content:flex-end">
@@ -200,6 +202,18 @@ const HABIT_COLORS = ['#c9a86a', '#e6cc8c', '#10b981', '#60a5fa', '#a78bfa', '#e
                 </div>
                 <input id="hab-time" type="time" formControlName="reminder_time" class="sb-input" />
               </div>
+
+              @if (store.goals().length > 0) {
+                <div class="sb-field sb-form-grid__full">
+                  <label for="hab-goal" class="sb-label">Link to Goal</label>
+                  <select id="hab-goal" class="sb-select" [value]="prefGoalId()" (change)="prefGoalId.set(selectVal($event))">
+                    <option value="">No goal linked</option>
+                    @for (g of store.goals(); track g.id) {
+                      <option [value]="g.id">{{ g.title }}</option>
+                    }
+                  </select>
+                </div>
+              }
 
               @if (store.areas().length > 0) {
                 <div class="sb-field sb-form-grid__full">
@@ -297,6 +311,7 @@ export class HabitsComponent {
   readonly prefColor = signal('#c9a86a');
   readonly prefFreq = signal<HabitFrequency>('daily');
   readonly prefDays = signal<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  readonly prefGoalId = signal<string>('');
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(2)]],
@@ -334,6 +349,14 @@ export class HabitsComponent {
     this.prefFreq.set('custom');
   }
 
+  selectVal(event: Event): string {
+    return (event.target as HTMLSelectElement).value;
+  }
+
+  goalTitleFor(goalId?: string | null): string {
+    return goalId ? this.store.goals().find((g) => g.id === goalId)?.title ?? '' : '';
+  }
+
   openCreate(): void {
     this.editingId.set(null);
     this.submitted.set(false);
@@ -341,6 +364,7 @@ export class HabitsComponent {
     this.prefColor.set('#c9a86a');
     this.prefFreq.set('daily');
     this.prefDays.set([0, 1, 2, 3, 4, 5, 6]);
+    this.prefGoalId.set('');
     this.form.reset({ title: '', description: '', reminder_time: '', area_id: '' });
     this.modalOpen.set(true);
   }
@@ -353,6 +377,7 @@ export class HabitsComponent {
     this.prefColor.set(p.color);
     this.prefFreq.set(p.frequency);
     this.prefDays.set([...p.days]);
+    this.prefGoalId.set(p.goalId ?? '');
     this.form.reset({ title: h.title, description: h.description, reminder_time: h.reminder_time ?? '', area_id: h.area_id ?? '' });
     this.modalOpen.set(true);
   }
@@ -369,7 +394,7 @@ export class HabitsComponent {
     this.submitted.set(true);
     if (this.form.invalid) return;
     const raw = this.form.getRawValue();
-    const visual = { icon: this.prefIcon(), color: this.prefColor(), frequency: this.prefFreq(), days: this.prefDays() };
+    const visual = { icon: this.prefIcon(), color: this.prefColor(), frequency: this.prefFreq(), days: this.prefDays(), goalId: this.prefGoalId() || null };
     const id = this.editingId();
     if (id) {
       await this.store.updateHabit(id, { title: raw.title.trim(), description: raw.description.trim(), reminder_time: raw.reminder_time || null, area_id: raw.area_id || null });

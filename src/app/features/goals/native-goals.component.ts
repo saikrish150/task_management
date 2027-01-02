@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Goal, GoalStatus } from '../../core/models/domain.model';
+import { Goal, GoalStatus, TaskPriority } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
+import { GoalPrefsService } from '../../core/services/goal-prefs.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { ToastService } from '../../core/services/toast.service';
 import { addDays, formatShortDate, isOverdueDate, toIsoDate } from '../../core/utils/date.util';
@@ -56,8 +57,22 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
                   <span class="sb-goal-card-pro__sub tabular-nums" [class.sb-overdue]="late">
                     {{ prog.completedSubGoals }} of {{ prog.subGoalCount }} {{ prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }}{{ goal.due_date ? ' · Due ' + formatDate(goal.due_date) : '' }}
                   </span>
+                  <span
+                    class="sb-badge"
+                    style="margin-top:6px;text-transform:capitalize"
+                    [class.sb-badge--high]="goalPrefs.getPriority(goal.id) === 'high'"
+                    [class.sb-badge--accent]="goalPrefs.getPriority(goal.id) === 'medium'"
+                    [class.sb-badge--low]="goalPrefs.getPriority(goal.id) === 'low'"
+                  >
+                    {{ goalPrefs.getPriority(goal.id) }} priority
+                  </span>
                 </div>
-                <app-progress-ring [percent]="prog.pct" [size]="56" [strokeWidth]="5" />
+                <div class="sb-ring-col">
+                  <app-progress-ring [percent]="prog.pct" [size]="56" [strokeWidth]="5" />
+                  <span class="sb-ring-caption" [class.sb-ring-caption--done]="goal.status === 'completed'" [class.sb-ring-caption--late]="late && goal.status !== 'completed'">
+                    {{ goal.status === 'completed' ? 'Done' : late ? 'Overdue' : 'On track' }}
+                  </span>
+                </div>
               </a>
               <div class="sb-progress" style="margin-bottom:10px">
                 <div class="sb-progress__fill" [style.width.%]="prog.pct"></div>
@@ -132,6 +147,16 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
                 </div>
               }
               <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Priority</span>
+                <div class="sb-step-track sb-step-track--3" role="radiogroup">
+                  @for (p of priorityOptions; track p.value) {
+                    <button type="button" class="sb-step-pill" [class.sb-step-pill--active]="goalPriority() === p.value" (click)="goalPriority.set(p.value)">
+                      <span [class]="'sb-priority-dot sb-priority-dot--' + p.value" style="margin-right:6px"></span><span>{{ p.label }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+              <div class="sb-field sb-form-grid__full">
                 <span class="sb-label">Status</span>
                 <div class="sb-step-track sb-step-track--3">
                   @for (st of goalStatuses; track st.value) {
@@ -165,6 +190,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
 })
 export class NativeGoalsComponent {
   readonly store = inject(SecondBrainStore);
+  readonly goalPrefs = inject(GoalPrefsService);
   private readonly layout = inject(LayoutService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
@@ -181,12 +207,18 @@ export class NativeGoalsComponent {
     { value: 'completed', label: 'Completed' },
     { value: 'archived', label: 'Archived' }
   ];
+  readonly priorityOptions: { value: TaskPriority; label: string }[] = [
+    { value: 'low', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' }
+  ];
 
   readonly statusFilter = signal<'all' | GoalStatus>('active');
   readonly modalOpen = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly submitted = signal(false);
   readonly firstSubGoalTitle = signal('');
+  readonly goalPriority = signal<TaskPriority>('medium');
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(2)]],
@@ -224,6 +256,7 @@ export class NativeGoalsComponent {
     this.editingId.set(null);
     this.submitted.set(false);
     this.firstSubGoalTitle.set('');
+    this.goalPriority.set('medium');
     this.form.reset({ title: '', description: '', area_id: '', due_date: '', status: 'active' });
     this.modalOpen.set(true);
   }
@@ -232,6 +265,7 @@ export class NativeGoalsComponent {
     this.editingId.set(goal.id);
     this.submitted.set(false);
     this.firstSubGoalTitle.set('');
+    this.goalPriority.set(this.goalPrefs.getPriority(goal.id));
     this.form.reset({ title: goal.title, description: goal.description, area_id: goal.area_id ?? '', due_date: goal.due_date ?? '', status: goal.status });
     this.modalOpen.set(true);
   }
@@ -244,9 +278,11 @@ export class NativeGoalsComponent {
     const id = this.editingId();
     if (id) {
       await this.store.updateGoal(id, payload);
+      this.goalPrefs.setPriority(id, this.goalPriority());
       this.toast.success('Goal updated', payload.title);
     } else {
       const created = await this.store.createGoal(payload);
+      this.goalPrefs.setPriority(created.id, this.goalPriority());
       const firstSub = this.firstSubGoalTitle().trim();
       if (firstSub) {
         await this.store.createSubGoal({ goal_id: created.id, title: firstSub, description: '', due_date: null, status: 'active' });

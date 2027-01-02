@@ -21,7 +21,11 @@ import { GoalDetailComponent } from './features/goals/goal-detail.component';
 import { TasksComponent } from './features/tasks/tasks.component';
 import { cloneDrawingDoc } from './features/notes/drawing-canvas.component';
 import { ConfirmDialogService } from './core/services/confirm-dialog.service';
+import { GoalPrefsService } from './core/services/goal-prefs.service';
 import { HabitPrefsService } from './core/services/habit-prefs.service';
+import { NotesComponent } from './features/notes/notes.component';
+import { RemindersComponent } from './features/reminders/reminders.component';
+import { SidebarComponent } from './shared/layout/sidebar/sidebar.component';
 import { NAV_SECTIONS } from './core/models/navigation.model';
 import { getStartOfWeek } from './core/utils/date.util';
 import { routes } from './app.routes';
@@ -573,5 +577,93 @@ describe('Second Brain — Full Functional Test Suite', () => {
     fix.detectChanges();
     expect(fix.nativeElement.textContent).toContain('Write guard test');
     expect(fix.nativeElement.textContent).toContain('Check redirect URL');
+  });
+
+  it('QA fixes: ring caption, In View counts, Board no-match, popup metadata, snoozed Done time, new note clears filter, and red reserved for overdue', async () => {
+    const { store } = enableIsolatedStoreMode();
+    store.loaded.set(true);
+
+    // 1. GoalPrefsService + "On track" caption below ring (no truncation)
+    const goalPrefs = TestBed.inject(GoalPrefsService);
+    const goal = await store.createGoal({ area_id: null, title: 'Ship v3', description: '', due_date: null, status: 'active' });
+    goalPrefs.setPriority(goal.id, 'high');
+    expect(goalPrefs.getPriority(goal.id)).toBe('high');
+
+    const gFix = TestBed.createComponent(GoalsComponent);
+    gFix.detectChanges();
+    const ringCaption = gFix.nativeElement.querySelector('.sb-ring-caption') as HTMLElement | null;
+    expect(ringCaption?.textContent?.trim()).toBe('On track');
+    expect(gFix.nativeElement.textContent).toContain('high priority');
+    expect(gFix.nativeElement.querySelector('.sb-badge--danger')).toBeNull();
+
+    // 2. HabitPrefsService persists goalId
+    const habitPrefs = TestBed.inject(HabitPrefsService);
+    habitPrefs.set('hab-link', { icon: 'flame', color: '#c9a86a', frequency: 'daily', days: [0, 1, 2, 3, 4, 5, 6], goalId: goal.id });
+    expect(habitPrefs.get('hab-link').goalId).toBe(goal.id);
+
+    // 3. Home "In View" tab + "+1 more open" when task is outside next week + "On track" caption
+    const farFuture = addDays(getNextWeekRange().end, 14);
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Far task', description: '', status: 'planned', priority: 'high', due_date: farFuture, due_time: null });
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Today hi', description: '', status: 'planned', priority: 'high', due_date: toIsoDate(), due_time: '23:59' });
+
+    const dashFix = TestBed.createComponent(DashboardComponent);
+    dashFix.detectChanges();
+    expect(dashFix.nativeElement.textContent).toContain('In View');
+    expect(dashFix.nativeElement.textContent).toContain('+1 more open (2 total)');
+    expect(dashFix.nativeElement.querySelector('.sb-ring-caption')?.textContent?.trim()).toBe('On track');
+    expect(dashFix.nativeElement.querySelector('.dot--muted')).toBeTruthy();
+
+    // 4. Tasks Board mode search no-match shows empty state (not "Drop tasks here") + high priority not danger-red
+    const tFix = TestBed.createComponent(TasksComponent);
+    tFix.componentInstance.displayMode.set('board');
+    tFix.detectChanges();
+    expect(tFix.nativeElement.querySelector('.sb-badge--high')).toBeTruthy();
+    expect(tFix.nativeElement.querySelector('.sb-badge--danger')).toBeNull();
+
+    tFix.componentInstance.searchQuery.set('zzzz-no-match');
+    tFix.detectChanges();
+    expect(tFix.nativeElement.textContent).toContain('No matching tasks');
+    expect(tFix.nativeElement.textContent).not.toContain('Drop tasks here');
+
+    // 5. Reminder Done list preserves snoozed_until time
+    const rem = await store.createReminder({
+      title: 'Snoozed alert',
+      note: '',
+      remind_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      repeat_rule: 'none',
+      status: 'pending',
+      entity_type: 'standalone',
+      entity_id: null
+    });
+    await store.snoozeReminder(rem.id, '2h');
+    const snoozedIso = store.reminders().find((r) => r.id === rem.id)!.snoozed_until!;
+    await store.completeReminder(rem.id);
+    const doneRem = store.reminders().find((r) => r.id === rem.id)!;
+    expect(doneRem.status).toBe('done');
+    expect(doneRem.snoozed_until).toBe(snoozedIso);
+
+    const rFix = TestBed.createComponent(RemindersComponent);
+    rFix.componentInstance.activeTab.set('completed');
+    rFix.detectChanges();
+    expect(rFix.componentInstance.targetIso(doneRem)).toBe(snoozedIso);
+    expect(rFix.nativeElement.textContent).toContain('Snoozed');
+
+    // 6. Creating a new note clears active search filter and archive toggle
+    const nFix = TestBed.createComponent(NotesComponent);
+    nFix.componentInstance.search.set('nonexistentxyz');
+    nFix.componentInstance.showArchived.set(true);
+    nFix.componentInstance.openCreate('text');
+    nFix.componentInstance.form.patchValue({ title: 'Brand new note', content: 'Visible immediately' });
+    await nFix.componentInstance.save();
+    nFix.detectChanges();
+    expect(nFix.componentInstance.search()).toBe('');
+    expect(nFix.componentInstance.showArchived()).toBeFalse();
+    expect(nFix.nativeElement.textContent).toContain('Brand new note');
+
+    // 7. Sidebar remaps red space dots and labels count tooltip
+    const sFix = TestBed.createComponent(SidebarComponent);
+    expect(sFix.componentInstance.safeSpaceColor('#e11d2e')).toBe('#8fa89b');
+    expect(sFix.componentInstance.safeSpaceColor('#e5484d')).toBe('#8fa89b');
+    expect(sFix.componentInstance.badgeTitle('tasks', 3)).toBe('3 open tasks');
   });
 });

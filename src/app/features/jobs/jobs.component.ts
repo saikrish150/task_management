@@ -66,7 +66,7 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
               <div class="job-row__head">
                 <strong>{{ app.company }}</strong>
                 <span class="sb-muted">— {{ app.role }}</span>
-                <span class="sb-badge" [class.sb-badge--solid-gold]="app.status === 'offer'" [class.sb-badge--bright-gold]="app.status === 'interview'" [class.sb-badge--danger]="app.status === 'rejected'" [class.sb-badge--accent]="app.status === 'applied'">
+                <span class="sb-badge" [class.sb-badge--solid-gold]="app.status === 'offer'" [class.sb-badge--bright-gold]="app.status === 'interview'" [class.sb-badge--neutral]="app.status === 'rejected'" [class.sb-badge--accent]="app.status === 'applied'">
                   {{ app.status }}
                 </span>
               </div>
@@ -132,7 +132,6 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
                     class="sb-step-pill"
                     [class.sb-step-pill--active]="form.controls.status.value === st.id"
                     [class.sb-step-pill--gold]="st.id === 'offer'"
-                    [class.sb-step-pill--danger]="st.id === 'rejected'"
                     (click)="form.controls.status.setValue(st.id)"
                   >
                     <span class="sb-step-pill__dot"></span>

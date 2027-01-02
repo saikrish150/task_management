@@ -102,13 +102,13 @@ type ReminderTab = 'all' | 'today' | 'upcoming' | 'overdue' | 'completed';
                 @if (r.note) { <p class="sb-muted" style="margin-top:4px">{{ r.note }}</p> }
                 <div class="rem-card__foot">
                   <small class="rem-time" [class.sb-overdue]="late">
-                    {{ formatDT(target) }}@if (r.status === 'snoozed') { · Snoozed }
+                    {{ formatDT(target) }}@if (r.status === 'snoozed') { · Snoozed } @else if (r.status === 'done' && r.snoozed_until) { · Snoozed }
                   </small>
                   @if (r.status !== 'done') {
                     <div class="sb-row-actions">
-                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="quickSnooze(r, '1h')">+1h</button>
-                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="quickSnooze(r, '2h')">+2h</button>
-                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="quickSnooze(r, '1d')">+1d</button>
+                      <button type="button" class="sb-btn sb-btn--sm" [class.sb-btn--primary]="snoozePrefFor(r.id) === '1h'" [class.sb-btn--secondary]="snoozePrefFor(r.id) !== '1h'" (click)="quickSnooze(r, '1h')">+1h</button>
+                      <button type="button" class="sb-btn sb-btn--sm" [class.sb-btn--primary]="snoozePrefFor(r.id) === '2h'" [class.sb-btn--secondary]="snoozePrefFor(r.id) !== '2h'" (click)="quickSnooze(r, '2h')">+2h</button>
+                      <button type="button" class="sb-btn sb-btn--sm" [class.sb-btn--primary]="snoozePrefFor(r.id) === '1d'" [class.sb-btn--secondary]="snoozePrefFor(r.id) !== '1d'" (click)="quickSnooze(r, '1d')">+1d</button>
                       <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="complete(r)">
                         <app-icon name="check" [size]="13" /><span>Done</span>
                       </button>
@@ -174,7 +174,7 @@ type ReminderTab = 'all' | 'today' | 'upcoming' | 'overdue' | 'completed';
               </div>
 
               <div class="sb-field sb-form-grid__full">
-                <span class="sb-label">Snooze Default</span>
+                <span class="sb-label">Quick Snooze Options (Default)</span>
                 <div class="sb-choice-row">
                   @for (sn of snoozeOptions; track sn.value) {
                     <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="defaultSnooze() === sn.value" (click)="defaultSnooze.set(sn.value)">
@@ -182,6 +182,7 @@ type ReminderTab = 'all' | 'today' | 'upcoming' | 'overdue' | 'completed';
                     </button>
                   }
                 </div>
+                <small class="sb-muted" style="margin-top:4px;font-size:0.72rem">Highlights your preferred snooze action on cards and notification alerts.</small>
               </div>
 
               <div class="sb-field sb-form-grid__full">
@@ -278,6 +279,7 @@ export class RemindersComponent {
 
   readonly activeTab = signal<ReminderTab>('all');
   readonly defaultSnooze = signal<'1h' | '2h' | '1d' | 'tomorrow'>('1h');
+  private readonly snoozePrefs = signal<Record<string, '1h' | '2h' | '1d' | 'tomorrow'>>(this.readSnoozePrefs());
   readonly modalOpen = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly submitted = signal(false);
@@ -331,7 +333,30 @@ export class RemindersComponent {
   }
 
   targetIso(r: Reminder): string {
-    return r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
+    return r.snoozed_until || r.remind_at;
+  }
+
+  snoozePrefFor(id: string): '1h' | '2h' | '1d' | 'tomorrow' {
+    return this.snoozePrefs()[id] ?? '1h';
+  }
+
+  private readSnoozePrefs(): Record<string, '1h' | '2h' | '1d' | 'tomorrow'> {
+    try {
+      const raw = localStorage.getItem('sb_rem_prefs_v1');
+      return raw ? (JSON.parse(raw) as Record<string, '1h' | '2h' | '1d' | 'tomorrow'>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private saveSnoozePref(id: string, pref: '1h' | '2h' | '1d' | 'tomorrow'): void {
+    const next = { ...this.snoozePrefs(), [id]: pref };
+    this.snoozePrefs.set(next);
+    try {
+      localStorage.setItem('sb_rem_prefs_v1', JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
   }
 
   shortTime(iso: string): string {
@@ -383,6 +408,7 @@ export class RemindersComponent {
   openCreate(): void {
     this.editingId.set(null);
     this.submitted.set(false);
+    this.defaultSnooze.set('1h');
     const soon = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     this.form.reset({ title: '', note: '', remind_at: toLocalDateTimeInput(soon), repeat_rule: 'none', entity_type: 'standalone' });
     this.modalOpen.set(true);
@@ -391,6 +417,7 @@ export class RemindersComponent {
   openEdit(r: Reminder): void {
     this.editingId.set(r.id);
     this.submitted.set(false);
+    this.defaultSnooze.set(this.snoozePrefFor(r.id));
     this.form.reset({
       title: r.title,
       note: r.note,
@@ -416,9 +443,11 @@ export class RemindersComponent {
     const id = this.editingId();
     if (id) {
       await this.store.updateReminder(id, { title: raw.title.trim(), note: raw.note.trim(), remind_at, repeat_rule: raw.repeat_rule, entity_type: raw.entity_type, status: 'pending', snoozed_until: null });
+      this.saveSnoozePref(id, this.defaultSnooze());
       this.toast.success('Reminder updated', raw.title.trim());
     } else {
-      await this.store.createReminder({ title: raw.title.trim(), note: raw.note.trim(), remind_at, repeat_rule: raw.repeat_rule, status: 'pending', entity_type: raw.entity_type, entity_id: null });
+      const created = await this.store.createReminder({ title: raw.title.trim(), note: raw.note.trim(), remind_at, repeat_rule: raw.repeat_rule, status: 'pending', entity_type: raw.entity_type, entity_id: null });
+      this.saveSnoozePref(created.id, this.defaultSnooze());
       this.toast.success('Reminder scheduled', raw.title.trim());
     }
     this.modalOpen.set(false);

@@ -378,6 +378,13 @@ export class NotesComponent {
       this.toast.success('Note saved', payload.title);
     } else {
       await this.store.createNote(payload);
+      // Clear any active search/archive filter so the newly created note is immediately visible.
+      if (this.search().trim()) {
+        this.search.set('');
+      }
+      if (this.showArchived()) {
+        this.showArchived.set(false);
+      }
       this.toast.success('Note created', payload.title);
     }
     this.modalOpen.set(false);

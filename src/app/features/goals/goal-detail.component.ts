@@ -198,7 +198,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
                             }
                             <span
                               class="sb-badge"
-                              [class.sb-badge--danger]="task.priority === 'high'"
+                              [class.sb-badge--high]="task.priority === 'high'"
                               [class.sb-badge--accent]="task.priority === 'medium'"
                               [class.sb-badge--low]="task.priority === 'low'"
                             >

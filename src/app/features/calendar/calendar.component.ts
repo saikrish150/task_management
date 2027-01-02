@@ -58,7 +58,7 @@ interface CalEvent {
               <span class="cal-cell__num tabular-nums">{{ +date.slice(8) }}</span>
               <div class="cal-cell__dots">
                 @for (ev of evs.slice(0, 3); track ev.id) {
-                  <span class="ev-dot" [class.ev-dot--red]="ev.overdue || ev.type === 'reminder'" [class.ev-dot--gold]="!ev.overdue && ev.type !== 'reminder'"></span>
+                  <span class="ev-dot" [class.ev-dot--red]="ev.overdue" [class.ev-dot--gold]="!ev.overdue"></span>
                 }
               </div>
               <div class="cal-cell__pills">
@@ -116,12 +116,12 @@ interface CalEvent {
               <div class="sb-timeline__item">
                 <span class="sb-timeline__time tabular-nums" [class.sb-overdue]="ev.overdue">{{ ev.time || 'All day' }}</span>
                 <div class="sb-timeline__rail">
-                  <span class="sb-timeline__dot" [class.sb-timeline__dot--red]="ev.overdue || ev.type === 'reminder'"></span>
+                  <span class="sb-timeline__dot" [class.sb-timeline__dot--red]="ev.overdue"></span>
                 </div>
                 <div class="sb-timeline__card" [class.sb-timeline__card--overdue]="ev.overdue">
                   <div style="display:flex;align-items:center;justify-content:space-between;">
                     <strong style="font-size:0.86rem" [class.sb-done-text]="ev.done">{{ ev.title }}</strong>
-                    <span class="sb-badge" [class.sb-badge--danger]="ev.overdue || ev.type === 'reminder'" [class.sb-badge--accent]="ev.type === 'task' && !ev.overdue" [class.sb-badge--neutral]="ev.type === 'goal' && !ev.overdue">
+                    <span class="sb-badge" [class.sb-badge--danger]="ev.overdue" [class.sb-badge--accent]="!ev.overdue && (ev.type === 'task' || ev.type === 'reminder')" [class.sb-badge--neutral]="ev.type === 'goal' && !ev.overdue">
                       {{ ev.overdue ? 'Overdue' : ev.type }}
                     </span>
                   </div>
@@ -154,7 +154,8 @@ interface CalEvent {
       .ev-dot--red { background: var(--red); }
       .ev-pill { display: block; width: 100%; font-size: 0.64rem; padding: 2px 5px; margin-bottom: 2px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .ev-pill--task { background: var(--accent-soft); color: var(--accent-text); }
-      .ev-pill--reminder, .ev-pill--overdue { background: var(--danger-soft); color: var(--red); }
+      .ev-pill--reminder { background: rgba(214, 184, 122, 0.22); color: var(--gold-bright); }
+      .ev-pill--overdue { background: var(--danger-soft); color: var(--red); }
       .ev-pill--goal { background: rgba(245, 214, 123, 0.14); color: var(--warning); }
       .day-add-wrap { display: flex; flex-direction: column; margin-bottom: 14px; }
       .day-add { display: flex; }

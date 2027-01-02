@@ -8,6 +8,7 @@ export interface HabitVisualPref {
   color: string;
   frequency: HabitFrequency;
   days: number[]; // 0=Mon .. 6=Sun
+  goalId?: string | null;
 }
 
 const STORAGE_KEY = 'sb_habit_prefs_v1';
@@ -16,7 +17,8 @@ export const DEFAULT_HABIT_PREF: HabitVisualPref = {
   icon: 'flame',
   color: '#c9a86a',
   frequency: 'daily',
-  days: [0, 1, 2, 3, 4, 5, 6]
+  days: [0, 1, 2, 3, 4, 5, 6],
+  goalId: null
 };
 
 /**

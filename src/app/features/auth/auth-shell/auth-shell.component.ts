@@ -22,7 +22,7 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
                 stroke-linejoin="round"
               />
               <circle cx="12" cy="12" r="2.6" fill="#D4AF37" />
-              <circle cx="17.2" cy="6.8" r="1.6" fill="#E11D2E" />
+              <circle cx="17.2" cy="6.8" r="1.6" fill="#E6CC8C" />
             </svg>
           </span>
           <span>Second Brain</span>

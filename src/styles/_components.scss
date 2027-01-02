@@ -170,6 +170,12 @@
     border: 1px solid var(--border-hairline);
   }
 
+  &--high {
+    background-color: var(--prio-high-soft);
+    color: var(--prio-high);
+    border: 1px solid rgba(224, 145, 69, 0.36);
+  }
+
   &--low {
     background-color: var(--low-soft);
     color: var(--low);
@@ -579,14 +585,14 @@
   flex-shrink: 0;
   display: inline-block;
 
-  &--high { background: var(--red); }
+  &--high { background: var(--prio-high); }
   &--medium { background: var(--gold-champagne); }
   &--low { background: var(--low); }
 }
 
-// Task priority left-stripe color coding (subtle, instant scan across list/board/home)
+// Task priority left-stripe color coding (subtle amber/gold/slate — red reserved strictly for Overdue)
 .sb-prio-high {
-  border-left: 3px solid var(--red) !important;
+  border-left: 3px solid var(--prio-high) !important;
 }
 .sb-prio-medium {
   border-left: 3px solid var(--gold-champagne) !important;
@@ -648,8 +654,29 @@
 }
 
 .sb-streak-flame {
-  color: var(--red);
+  color: var(--accent-text);
+
+  &--zero {
+    color: var(--text-muted);
+    opacity: 0.55;
+  }
 }
+
+.sb-ring-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+.sb-ring-caption {
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-top: 4px;
+  white-space: nowrap;
+}
+.sb-ring-caption--late { color: var(--red); }
+.sb-ring-caption--done { color: var(--accent-text); }
 
 // Dashboard layout primitives (keeps dashboard component CSS well under 4 kB & WebView 83 safe)
 .dash { display: flex; flex-direction: column; }
@@ -878,6 +905,7 @@
 .m-row__date strong { font-size: 0.68rem; color: var(--red); font-weight: 600; margin-bottom: 1px; }
 .m-row__dot { width: 7px; height: 7px; border-radius: 50%; margin-left: 8px; }
 .m-row__dot--gold { background: var(--gold-metallic); }
+.m-row__dot--high { background: var(--prio-high); }
 .m-row__dot--red { background: var(--red); }
 .m-row__dot--low { background: var(--low); }
 .m-row__dot--muted { background: var(--text-muted); opacity: 0.55; }
@@ -933,6 +961,7 @@
 // Habits 7-day circular checks
 .h-streak-inline { display: inline-flex; align-items: center; margin-left: 12px; font-size: 0.74rem; color: var(--text-muted); line-height: 1.1; }
 .h-streak-inline app-icon { color: var(--gold-champagne); margin-right: 3px; }
+.h-streak-inline app-icon.sb-streak-flame--zero { color: var(--text-muted); opacity: 0.55; }
 .h-streak-inline strong { font-size: 0.95rem; font-weight: 600; color: var(--accent-text); margin-right: 4px; }
 .h-streak-pill { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 11px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--accent-border); flex-shrink: 0; }
 .h-streak-pill__top { display: inline-flex; align-items: center; font-size: 0.85rem; font-weight: 700; color: var(--accent-text); line-height: 1; }
@@ -1131,13 +1160,13 @@
   border-color: var(--gold-champagne);
 }
 .sb-priority-card--high.sb-priority-card--active {
-  border-color: rgba(225, 29, 46, 0.55);
-  background: var(--danger-soft);
+  border-color: var(--prio-high);
+  background: var(--prio-high-soft);
 }
 .sb-priority-card--high.sb-priority-card--active .sb-priority-card__check {
-  background: var(--red);
-  border-color: var(--red);
-  color: #ffffff;
+  background: var(--prio-high);
+  border-color: var(--prio-high);
+  color: #0b0a08;
 }
 
 // Status & pipeline step pill track

@@ -146,8 +146,8 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
               </div>
 
               <div class="home-task-tabs" role="tablist" aria-label="Task timeline filter">
-                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'all'" (click)="taskTab.set('all')">
-                  All <span class="tabular-nums">{{ openTasksTotal() }}</span>
+                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'all'" (click)="taskTab.set('all')" title="Overdue + Today + Next week">
+                  In View <span class="tabular-nums">{{ openTasksTotal() }}</span>
                 </button>
                 <button
                   type="button"
@@ -164,6 +164,11 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                 <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'upcoming'" (click)="taskTab.set('upcoming')">
                   Upcoming / Inbox <span class="tabular-nums">{{ upcomingAndInboxTasks().length }}</span>
                 </button>
+                @if (allOpenTasksCount() > openTasksTotal()) {
+                  <a routerLink="/tasks" class="sb-section-link tabular-nums" style="margin:0 0 6px 6px;font-size:0.74rem">
+                    +{{ allOpenTasksCount() - openTasksTotal() }} more open ({{ allOpenTasksCount() }} total) →
+                  </a>
+                }
               </div>
 
               @if (taskSections().length === 0) {
@@ -236,7 +241,7 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                         }
                         <span
                           class="sb-badge"
-                          [class.sb-badge--danger]="t.priority === 'high'"
+                          [class.sb-badge--high]="t.priority === 'high'"
                           [class.sb-badge--accent]="t.priority === 'medium'"
                           [class.sb-badge--low]="t.priority === 'low'"
                         >
@@ -303,7 +308,10 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                             {{ gp.subGoalCount }} {{ gp.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }} · {{ gp.completed }}/{{ gp.total }} tasks
                           </span>
                         </div>
-                        <app-progress-ring [percent]="gp.pct" [size]="60" [strokeWidth]="5.5" [subLabel]="gOverdue ? 'late' : 'track'" />
+                        <div class="sb-ring-col">
+                          <app-progress-ring [percent]="gp.pct" [size]="60" [strokeWidth]="5.5" />
+                          <span class="sb-ring-caption" [class.sb-ring-caption--late]="gOverdue">{{ gOverdue ? 'Overdue' : 'On track' }}</span>
+                        </div>
                       </div>
 
                       @if (subs.length > 0) {
@@ -387,7 +395,7 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                   <li><span class="dot dot--gold"></span><span>Goals</span><strong class="tabular-nums">{{ overallGoalPct() }}%</strong></li>
                   <li><span class="dot dot--champagne"></span><span>Habits</span><strong class="tabular-nums">{{ store.todayHabitCompletionPct() }}%</strong></li>
                   <li><span class="dot dot--muted"></span><span>Tasks</span><strong class="tabular-nums">{{ allTasksDonePct() }}%</strong></li>
-                  <li><span class="dot dot--red"></span><span>Overdue</span><strong class="tabular-nums">{{ overdueTasks().length }}</strong></li>
+                  <li><span class="dot" [class.dot--red]="overdueTasks().length > 0" [class.dot--muted]="overdueTasks().length === 0"></span><span>Overdue</span><strong class="tabular-nums">{{ overdueTasks().length }}</strong></li>
                 </ul>
               </div>
             </section>
@@ -583,6 +591,9 @@ export class DashboardComponent {
   );
   readonly openTasksTotal = computed(
     () => this.overdueTasks().length + this.todayTasksList().length + this.upcomingAndInboxTasks().length
+  );
+  readonly allOpenTasksCount = computed(
+    () => this.store.tasks().filter((t) => t.status !== 'done').length
   );
 
   readonly taskSections = computed(() => {

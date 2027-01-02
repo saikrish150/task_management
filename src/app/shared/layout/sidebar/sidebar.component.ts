@@ -29,7 +29,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
                 stroke-linejoin="round"
               />
               <circle cx="12" cy="12" r="2.6" fill="#D4AF37" />
-              <circle cx="17.2" cy="6.8" r="1.6" fill="#E11D2E" />
+              <circle cx="17.2" cy="6.8" r="1.6" fill="#E6CC8C" />
             </svg>
           </span>
           @if (!layout.sidebarCollapsed()) {
@@ -100,7 +100,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
                     @if (!layout.sidebarCollapsed()) {
                       <span class="sidebar__link-text">{{ item.label }}</span>
                       @if (badgeFor(item.id); as count) {
-                        <span class="sidebar__count tabular-nums">{{ count }}</span>
+                        <span class="sidebar__count tabular-nums" [attr.title]="badgeTitle(item.id, count)">{{ count }}</span>
                       }
                     }
                   </a>
@@ -117,7 +117,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
               @for (a of topAreas(); track a.id) {
                 <li>
                   <a [routerLink]="['/areas', a.id]" routerLinkActive="sidebar__link--active" class="sidebar__link sidebar__space">
-                    <span class="sb-area-dot" [style.background]="a.color"></span>
+                    <span class="sb-area-dot" [style.background]="safeSpaceColor(a.color)"></span>
                     <span class="sidebar__link-text">{{ a.name }}</span>
                   </a>
                 </li>
@@ -243,6 +243,21 @@ export class SidebarComponent {
   readonly sections = NAV_SECTIONS;
 
   readonly topAreas = computed(() => this.store.areas().slice(0, 4));
+
+  safeSpaceColor(color: string): string {
+    const low = (color || '').trim().toLowerCase();
+    return low === '#e11d2e' || low === '#e5484d' || low === '#ef4444' || low === '#dc2626' || low === '#c1121f'
+      ? '#8fa89b'
+      : color;
+  }
+
+  badgeTitle(id: string, count: number): string {
+    if (id === 'tasks') return `${count} open ${count === 1 ? 'task' : 'tasks'}`;
+    if (id === 'goals') return `${count} active ${count === 1 ? 'goal' : 'goals'}`;
+    if (id === 'reminders') return `${count} active ${count === 1 ? 'reminder' : 'reminders'}`;
+    if (id === 'projects') return `${count} active ${count === 1 ? 'project' : 'projects'}`;
+    return String(count);
+  }
 
   badgeFor(id: string): number | null {
     if (id === 'tasks') {
