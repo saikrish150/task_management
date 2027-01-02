@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { Note, Reminder, RepeatRule, Task, TaskPriority, TaskStatus } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
@@ -215,6 +215,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                             {{ task.priority }}
                           </span>
                           <div class="sb-row-actions">
+                            <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" style="height:26px;padding:0 8px;font-size:0.7rem" title="Add subtask" (click)="openEdit(task, true)">+ Subtask</button>
                             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" style="width:26px;height:26px" aria-label="Edit task" (click)="openEdit(task)"><app-icon name="edit" [size]="13" /></button>
                             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" style="width:26px;height:26px" aria-label="Delete task" (click)="deleteTask(task)"><app-icon name="trash" [size]="13" /></button>
                           </div>
@@ -305,6 +306,10 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                   </span>
 
                   <div class="sb-row-actions task-item__actions">
+                    <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" title="Add or manage subtasks" (click)="openEdit(task, true)">
+                      <app-icon name="plus" [size]="12" />
+                      <span>Subtask</span>
+                    </button>
                     <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit task" (click)="openEdit(task)"><app-icon name="edit" [size]="14" /></button>
                     <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete task" (click)="deleteTask(task)"><app-icon name="trash" [size]="14" /></button>
                   </div>
@@ -495,6 +500,43 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                 }
               </div>
 
+              <!-- Subtasks Card (Expanded by default & immediately visible on Web & mobile) -->
+              <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="subtasksOpen()">
+                <button type="button" class="sb-toggle-card__head" (click)="subtasksOpen.set(!subtasksOpen())">
+                  <app-icon name="check-square" [size]="16" class="sb-toggle-card__icon" />
+                  <span class="sb-toggle-card__title">Subtasks / Checklist</span>
+                  <span class="sb-toggle-card__sub tabular-nums" style="margin-right:10px">{{ activeSubtaskCount() }} {{ activeSubtaskCount() === 1 ? 'item' : 'items' }}</span>
+                  <app-icon [name]="subtasksOpen() ? 'chevron-down' : 'chevron-right'" [size]="15" />
+                </button>
+                @if (subtasksOpen()) {
+                  <div class="sb-toggle-card__body">
+                    <div class="checklist-add">
+                      <input id="sb-subtask-input" type="text" class="sb-input" placeholder="Add a subtask step and press Enter..." [value]="newCheckTitle()" (input)="newCheckTitle.set(val($event))" (keydown.enter)="addSubtask($event)" />
+                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="addSubtask()">Add</button>
+                    </div>
+                    @if (editingTaskId(); as tid) {
+                      @for (item of checklistFor(tid); track item.id) {
+                        <div class="sb-draft-row">
+                          <button type="button" class="sb-check" [class.sb-check--done]="item.is_completed" (click)="store.toggleChecklistItem(item.id)">
+                            @if (item.is_completed) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
+                          </button>
+                          <span [class.sb-done-text]="item.is_completed">{{ item.title }}</span>
+                          <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Remove subtask" (click)="store.deleteChecklistItem(item.id)"><app-icon name="x" [size]="14" /></button>
+                        </div>
+                      }
+                    } @else {
+                      @for (title of draftSubtasks(); track $index) {
+                        <div class="sb-draft-row">
+                          <span class="sb-check"></span>
+                          <span>{{ title }}</span>
+                          <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Remove draft subtask" (click)="removeDraftSubtask($index)"><app-icon name="x" [size]="14" /></button>
+                        </div>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+
               <div class="sb-field sb-form-grid__full">
                 <span class="sb-label">Priority</span>
                 <div class="sb-priority-grid" role="radiogroup" aria-label="Task priority">
@@ -575,43 +617,6 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
               <div class="sb-field sb-form-grid__full">
                 <label for="task-desc" class="sb-label">Notes / Context</label>
                 <textarea id="task-desc" rows="2" formControlName="description" class="sb-textarea" placeholder="Add context, links, or acceptance criteria..."></textarea>
-              </div>
-
-              <!-- Subtasks Collapsible Card (Create + Edit) -->
-              <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="subtasksOpen()">
-                <button type="button" class="sb-toggle-card__head" (click)="subtasksOpen.set(!subtasksOpen())">
-                  <app-icon name="check-square" [size]="16" class="sb-toggle-card__icon" />
-                  <span class="sb-toggle-card__title">Subtasks / Checklist</span>
-                  <span class="sb-toggle-card__sub tabular-nums" style="margin-right:10px">{{ activeSubtaskCount() }} {{ activeSubtaskCount() === 1 ? 'item' : 'items' }}</span>
-                  <app-icon [name]="subtasksOpen() ? 'chevron-down' : 'chevron-right'" [size]="15" />
-                </button>
-                @if (subtasksOpen()) {
-                  <div class="sb-toggle-card__body">
-                    <div class="checklist-add">
-                      <input type="text" class="sb-input" placeholder="Add a subtask step and press Enter..." [value]="newCheckTitle()" (input)="newCheckTitle.set(val($event))" (keydown.enter)="addSubtask($event)" />
-                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="addSubtask()">Add</button>
-                    </div>
-                    @if (editingTaskId(); as tid) {
-                      @for (item of checklistFor(tid); track item.id) {
-                        <div class="sb-draft-row">
-                          <button type="button" class="sb-check" [class.sb-check--done]="item.is_completed" (click)="store.toggleChecklistItem(item.id)">
-                            @if (item.is_completed) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                          </button>
-                          <span [class.sb-done-text]="item.is_completed">{{ item.title }}</span>
-                          <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Remove subtask" (click)="store.deleteChecklistItem(item.id)"><app-icon name="x" [size]="14" /></button>
-                        </div>
-                      }
-                    } @else {
-                      @for (title of draftSubtasks(); track $index) {
-                        <div class="sb-draft-row">
-                          <span class="sb-check"></span>
-                          <span>{{ title }}</span>
-                          <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Remove draft subtask" (click)="removeDraftSubtask($index)"><app-icon name="x" [size]="14" /></button>
-                        </div>
-                      }
-                    }
-                  </div>
-                }
               </div>
 
               <!-- Add / Link Note Card with iOS Toggle Switch -->
@@ -707,6 +712,9 @@ export class TasksComponent {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly pendingEditId = signal<string | null>(null);
 
   readonly todayIso = toIsoDate();
   readonly tomorrowIso = addDays(this.todayIso, 1);
@@ -754,7 +762,7 @@ export class TasksComponent {
   readonly editingTaskId = signal<string | null>(null);
   readonly submitted = signal(false);
 
-  readonly subtasksOpen = signal(false);
+  readonly subtasksOpen = signal(true);
   readonly newCheckTitle = signal('');
   readonly draftSubtasks = signal<string[]>([]);
   readonly reminderEnabled = signal(false);
@@ -926,6 +934,22 @@ export class TasksComponent {
   isOverdue = isOverdueDate;
 
   constructor() {
+    this.route.queryParamMap.subscribe((params) => {
+      const editId = params.get('edit');
+      if (editId) {
+        this.pendingEditId.set(editId);
+      }
+    });
+    effect(() => {
+      const editId = this.pendingEditId();
+      if (!editId) return;
+      const target = this.store.tasks().find((t) => t.id === editId);
+      if (target) {
+        this.pendingEditId.set(null);
+        this.openEdit(target, true);
+        void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+      }
+    });
     effect(() => {
       if (this.layout.captureIntent() === 'task') {
         this.layout.clearCaptureIntent();
@@ -1082,7 +1106,7 @@ export class TasksComponent {
     this.submitted.set(false);
     this.newCheckTitle.set('');
     this.draftSubtasks.set([]);
-    this.subtasksOpen.set(false);
+    this.subtasksOpen.set(true);
     this.reminderEnabled.set(false);
     this.reminderUsesDue.set(true);
     this.editingReminderId.set(null);
@@ -1107,12 +1131,15 @@ export class TasksComponent {
     this.modalOpen.set(true);
   }
 
-  openEdit(task: Task): void {
+  openEdit(task: Task, focusSubtask = false): void {
     this.editingTaskId.set(task.id);
     this.submitted.set(false);
     this.newCheckTitle.set('');
     this.draftSubtasks.set([]);
-    this.subtasksOpen.set(this.checklistFor(task.id).length > 0);
+    this.subtasksOpen.set(true);
+    if (focusSubtask) {
+      setTimeout(() => document.getElementById('sb-subtask-input')?.focus(), 60);
+    }
     const existingRem = this.reminderForTask(task.id);
     this.editingReminderId.set(existingRem?.id ?? null);
     this.reminderEnabled.set(Boolean(existingRem));

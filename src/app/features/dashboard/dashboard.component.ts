@@ -193,11 +193,21 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                           @if (t.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
                         </button>
                         <div class="dash-row__main">
-                          <strong [class.sb-done-text]="t.status === 'done'">{{ t.title }}</strong>
+                          <a [routerLink]="['/tasks']" [queryParams]="{ edit: t.id }" [class.sb-done-text]="t.status === 'done'"><strong>{{ t.title }}</strong></a>
                           @if (bc.goalTitle) {
                             <span class="sb-breadcrumb">{{ bc.goalTitle }} → {{ bc.subGoalTitle }}</span>
                           }
                         </div>
+                        <a
+                          [routerLink]="['/tasks']"
+                          [queryParams]="{ edit: t.id }"
+                          class="sb-btn sb-btn--ghost sb-btn--sm"
+                          style="height:26px;padding:0 8px;font-size:0.72rem"
+                          title="Add or edit subtasks"
+                        >
+                          <app-icon name="plus" [size]="11" />
+                          <span>{{ checklistCount(t.id) ? checklistCount(t.id) : 'Subtask' }}</span>
+                        </a>
                         @if (overdue) {
                           <span class="sb-badge sb-badge--danger">Overdue</span>
                         }
