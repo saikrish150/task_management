@@ -21,16 +21,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
       <div class="sidebar__brand">
         <a routerLink="/dashboard" class="sidebar__logo" title="Second Brain Dashboard">
           <span class="sidebar__logo-mark">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z"
-                stroke="#D4AF37"
-                stroke-width="1.9"
-                stroke-linejoin="round"
-              />
-              <circle cx="12" cy="12" r="2.6" fill="#D4AF37" />
-              <circle cx="17.2" cy="6.8" r="1.6" fill="#E6CC8C" />
-            </svg>
+            <img src="/icons/logo-emblem.png" alt="Second Brain" class="sidebar__logo-img" />
           </span>
           @if (!layout.sidebarCollapsed()) {
             <span class="sidebar__logo-text">
@@ -208,7 +199,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
       .sidebar__logo > * + * { margin-left: 10px; }
       .sidebar__account-row { margin-top: 6px; }
       .sidebar__account-row > * + * { margin-left: 6px; }
-      .sidebar__logo-mark { width: 32px; height: 32px; border-radius: 10px; background: #0d0d0d; border: 1px solid var(--accent-border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+      .sidebar__logo-mark { width: 32px; height: 32px; border-radius: 10px; background: #000000; border: 1px solid var(--accent-border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
       .sidebar__logo-text, .sidebar__profile-meta, .sidebar__actions, .sidebar__list { display: flex; flex-direction: column; min-width: 0; }
       .sidebar__logo-text strong { font-size: .9rem; font-weight: 600; color: var(--text-primary); line-height: 1.2; }
       .sidebar__logo-text small { font-size: .65rem; color: var(--text-muted); }
@@ -228,20 +219,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
       .sidebar__link:hover { background: var(--bg-hover); color: var(--text-primary); }
       .sidebar__link--active, .sidebar__link--active:hover { background: var(--bg-active); color: var(--accent-text); font-weight: 600; }
       .sidebar__link--active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: 2px; background: var(--gold-metallic); }
-      .sidebar__link-text, .sidebar__profile-meta strong, .sidebar__profile-meta small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .sidebar__link-text { flex: 1; min-width: 0; }
-      .sidebar__footer { padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; }
-      .sidebar__footer > * + * { margin-top: 1px; }
-      .sidebar__profile { flex: 1; min-width: 0; display: flex; align-items: center; padding: 6px 8px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); }
-      .sidebar__profile > * + * { margin-left: 9px; }
-      .sidebar__profile:hover { border-color: var(--border-strong); }
-      .sidebar__signout-btn { flex-shrink: 0; width: 30px; height: 30px; }
-      .sidebar__avatar-wrap { position: relative; flex-shrink: 0; }
-      .sidebar__avatar { width: 26px; height: 26px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent-text); font-size: .65rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-      .sidebar__sync-dot { position: absolute; right: -1px; bottom: -1px; width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); border: 1.5px solid var(--bg-subtle); }
-      .sidebar__sync-dot--online { background: var(--success-dot); }
-      .sidebar__profile-meta strong { font-size: .8125rem; font-weight: 600; color: var(--text-primary); }
-      .sidebar__profile-meta small { font-size: .6875rem; color: var(--text-muted); }
+      .sidebar__link-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     `
   ]
 })

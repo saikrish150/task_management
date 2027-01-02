@@ -14,16 +14,7 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
       <div class="auth-page__topbar">
         <div class="auth-page__brand">
           <span class="auth-page__mark">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z"
-                stroke="#D4AF37"
-                stroke-width="1.9"
-                stroke-linejoin="round"
-              />
-              <circle cx="12" cy="12" r="2.6" fill="#D4AF37" />
-              <circle cx="17.2" cy="6.8" r="1.6" fill="#E6CC8C" />
-            </svg>
+            <img src="/icons/logo-emblem.png" alt="Second Brain" class="auth-page__logo-img" />
           </span>
           <span>Second Brain</span>
         </div>
@@ -55,10 +46,9 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
 
         <div class="auth-card sb-card sb-card--padded">
           <div class="auth-card__header">
-            <span class="sb-badge sb-badge--accent">
-              <app-icon name="shield" [size]="12" />
-              <span>Personal Command Center</span>
-            </span>
+            <div class="auth-card__logo-frame">
+              <img src="/icons/logo-wordmark.png" alt="Second Brain" class="auth-card__wordmark" />
+            </div>
             <h1>{{ title() }}</h1>
             <p>{{ subtitle() }}</p>
           </div>
@@ -99,14 +89,23 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
 
         &__mark {
           margin-right: var(--space-2);
-          width: 32px;
-          height: 32px;
+          width: 34px;
+          height: 34px;
           border-radius: 10px;
-          background-color: #0d0d0d;
+          background-color: #000000;
           border: 1px solid var(--accent-border);
           display: flex;
           align-items: center;
           justify-content: center;
+          overflow: hidden;
+        }
+
+        &__logo-img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          border-radius: inherit;
+          display: block;
         }
 
         &__center {
@@ -177,6 +176,23 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
             font-size: 0.875rem;
             color: var(--text-secondary);
           }
+        }
+
+        &__logo-frame {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 8px 14px;
+          border-radius: 12px;
+          background-color: #000000;
+          border: 1px solid var(--accent-border);
+          max-width: 196px;
+        }
+
+        &__wordmark {
+          width: 100%;
+          height: auto;
+          display: block;
         }
       }
     `
