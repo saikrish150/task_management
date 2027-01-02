@@ -20,6 +20,7 @@ import {
 import { AuthService } from './auth.service';
 import { GoalPrefsService } from './goal-prefs.service';
 import { HabitPrefsService } from './habit-prefs.service';
+import { NoteAttachmentsService } from './note-attachments.service';
 import { SupabaseService } from './supabase.service';
 import { NotificationService } from './notification.service';
 import { ToastService } from './toast.service';
@@ -68,6 +69,7 @@ export class SecondBrainStore {
   private readonly auth = inject(AuthService);
   private readonly goalPrefs = inject(GoalPrefsService);
   private readonly habitPrefs = inject(HabitPrefsService);
+  private readonly noteAttachments = inject(NoteAttachmentsService);
   private readonly notifications = inject(NotificationService);
   private readonly toast = inject(ToastService);
 
@@ -855,6 +857,7 @@ export class SecondBrainStore {
   }
 
   async deleteNote(id: string): Promise<void> {
+    await this.noteAttachments.removeAllForNote(id);
     await this.deleteRow('notes', id);
     this.notes.update((list) => list.filter((n) => n.id !== id));
     this.persistLocalIfNeeded();

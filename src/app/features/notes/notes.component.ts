@@ -4,6 +4,7 @@ import { DrawingDocument, Note, NoteType } from '../../core/models/domain.model'
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { LayoutService } from '../../core/services/layout.service';
+import { MAX_ATTACHMENT_BYTES, NoteAttachment, NoteAttachmentsService } from '../../core/services/note-attachments.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -180,6 +181,58 @@ const SUGGESTED_TAGS = ['angular', 'java', 'spring', 'interview', 'system-design
                 </div>
               </div>
 
+              <!-- File Attachments (Excel, Word, PDF, PPT, TXT, images, ZIP) -->
+              <div class="sb-field sb-form-grid__full">
+                <div class="attach-head">
+                  <span class="sb-label" style="margin:0">Attachments</span>
+                  <label class="sb-btn sb-btn--secondary sb-btn--sm attach-pick-btn">
+                    <app-icon name="plus" [size]="13" />
+                    <span>{{ uploadingFile() ? 'Uploading...' : 'Add File' }}</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept=".xlsx,.xls,.csv,.doc,.docx,.pdf,.ppt,.pptx,.txt,.md,.json,.png,.jpg,.jpeg,.webp,.zip"
+                      [disabled]="uploadingFile()"
+                      (change)="onFilesSelected($event)"
+                      hidden
+                    />
+                  </label>
+                </div>
+                <small class="sb-muted" style="font-size:0.7rem">Excel, Word, PDF, PPT, TXT, images, or ZIP (max 10 MB each).</small>
+
+                @if (attachments().length > 0 || pendingFiles().length > 0) {
+                  <div class="attach-list">
+                    @for (att of attachments(); track att.path) {
+                      <div class="attach-item">
+                        <app-icon name="file-text" [size]="14" />
+                        <button type="button" class="attach-item__name" (click)="openAttachment(att)">
+                          <span>{{ att.displayName }}</span>
+                          @if (att.size) { <small class="sb-muted">{{ formatSize(att.size) }}</small> }
+                        </button>
+                        <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" style="width:26px;height:26px" aria-label="Open file" (click)="openAttachment(att)">
+                          <app-icon name="external-link" [size]="13" />
+                        </button>
+                        <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" style="width:26px;height:26px" aria-label="Remove file" (click)="deleteAttachment(att)">
+                          <app-icon name="trash" [size]="13" />
+                        </button>
+                      </div>
+                    }
+                    @for (pf of pendingFiles(); track $index) {
+                      <div class="attach-item attach-item--pending">
+                        <app-icon name="file-text" [size]="14" />
+                        <div class="attach-item__name">
+                          <span>{{ pf.name }}</span>
+                          <small class="sb-muted">{{ formatSize(pf.size) }} · Will upload on save</small>
+                        </div>
+                        <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" style="width:26px;height:26px" aria-label="Remove queued file" (click)="removePendingFile($index)">
+                          <app-icon name="x" [size]="13" />
+                        </button>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
               @if (store.areas().length > 0) {
                 <div class="sb-field sb-form-grid__full">
                   <span class="sb-label">Area link</span>
@@ -226,11 +279,20 @@ const SUGGESTED_TAGS = ['angular', 'java', 'spring', 'interview', 'system-design
       .fav-star { color: var(--gold-metallic); }
       .tag-add-row { display: flex; align-items: center; }
       .tag-add-row .sb-input { flex: 1; min-width: 0; margin-right: 8px; }
+      .attach-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+      .attach-pick-btn { cursor: pointer; }
+      .attach-list { display: flex; flex-direction: column; margin-top: 8px; }
+      .attach-item { display: flex; align-items: center; padding: 7px 10px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); margin-bottom: 6px; }
+      .attach-item app-icon { flex-shrink: 0; color: var(--accent-text); margin-right: 8px; }
+      .attach-item__name { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; background: none; border: none; color: var(--text-primary); font-size: 0.8rem; padding: 0; cursor: pointer; }
+      .attach-item__name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .attach-item--pending { border-style: dashed; }
     `
   ]
 })
 export class NotesComponent {
   readonly store = inject(SecondBrainStore);
+  private readonly noteAttachments = inject(NoteAttachmentsService);
   private readonly layout = inject(LayoutService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
@@ -246,6 +308,10 @@ export class NotesComponent {
   readonly submitted = signal(false);
   readonly selectedTags = signal<string[]>([]);
   readonly tagDraft = signal('');
+  readonly attachments = signal<NoteAttachment[]>([]);
+  readonly pendingFiles = signal<File[]>([]);
+  readonly uploadingFile = signal(false);
+  readonly formatSize = (bytes: number) => this.noteAttachments.formatSize(bytes);
 
   readonly drawingDoc = signal<DrawingDocument | null>(null);
   private drawingThumbnail: string | null = null;
@@ -324,6 +390,8 @@ export class NotesComponent {
     this.drawingThumbnail = null;
     this.selectedTags.set([]);
     this.tagDraft.set('');
+    this.attachments.set([]);
+    this.pendingFiles.set([]);
     this.editingExistingMeta = { is_favorite: false, is_archived: false, goal_id: null, sub_goal_id: null, task_id: null, project_id: null };
     this.editorTab.set(mode === 'drawing' ? 'draw' : 'write');
     this.form.reset({ title: '', content: '', area_id: '' });
@@ -337,6 +405,9 @@ export class NotesComponent {
     this.drawingThumbnail = n.drawing_thumbnail;
     this.selectedTags.set([...n.tags]);
     this.tagDraft.set('');
+    this.attachments.set([]);
+    this.pendingFiles.set([]);
+    void this.loadAttachments(n.id);
     this.editingExistingMeta = {
       is_favorite: n.is_favorite,
       is_archived: n.is_archived,
@@ -384,7 +455,10 @@ export class NotesComponent {
       await this.store.updateNote(id, payload);
       this.toast.success('Note saved', payload.title);
     } else {
-      await this.store.createNote(payload);
+      const created = await this.store.createNote(payload);
+      if (this.pendingFiles().length > 0) {
+        await this.uploadQueuedFiles(created.id);
+      }
       // Clear any active search/archive filter so the newly created note is immediately visible.
       if (this.search().trim()) {
         this.search.set('');
@@ -395,6 +469,104 @@ export class NotesComponent {
       this.toast.success('Note created', payload.title);
     }
     this.modalOpen.set(false);
+  }
+
+  private async loadAttachments(noteId: string): Promise<void> {
+    const items = await this.noteAttachments.list(noteId);
+    if (this.editingId() === noteId) {
+      this.attachments.set(items);
+    }
+  }
+
+  async onFilesSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (files.length === 0) return;
+
+    const valid: File[] = [];
+    for (const f of files) {
+      if (f.size > MAX_ATTACHMENT_BYTES) {
+        this.toast.error('File too large', `"${f.name}" exceeds the 10 MB limit.`);
+      } else {
+        valid.push(f);
+      }
+    }
+    if (valid.length === 0) return;
+
+    const noteId = this.editingId();
+    if (!noteId) {
+      this.pendingFiles.update((curr) => [...curr, ...valid]);
+      return;
+    }
+
+    if (!this.noteAttachments.isAvailable) {
+      this.toast.error('Not available', 'Sign in with Supabase to upload files.');
+      return;
+    }
+
+    this.uploadingFile.set(true);
+    try {
+      for (const f of valid) {
+        const res = await this.noteAttachments.upload(noteId, f);
+        if (res.error) {
+          this.toast.error('Upload failed', res.error);
+        } else if (res.attachment) {
+          this.attachments.update((curr) => [res.attachment!, ...curr]);
+          this.toast.success('File attached', f.name);
+        }
+      }
+    } finally {
+      this.uploadingFile.set(false);
+    }
+  }
+
+  removePendingFile(index: number): void {
+    this.pendingFiles.update((curr) => curr.filter((_, i) => i !== index));
+  }
+
+  private async uploadQueuedFiles(noteId: string): Promise<void> {
+    const files = this.pendingFiles();
+    this.pendingFiles.set([]);
+    if (!this.noteAttachments.isAvailable) {
+      this.toast.error('Files not uploaded', 'Sign in with Supabase to upload attachments.');
+      return;
+    }
+    this.uploadingFile.set(true);
+    try {
+      for (const f of files) {
+        const res = await this.noteAttachments.upload(noteId, f);
+        if (res.error) {
+          this.toast.error('Upload failed', `${f.name}: ${res.error}`);
+        }
+      }
+    } finally {
+      this.uploadingFile.set(false);
+    }
+  }
+
+  async openAttachment(att: NoteAttachment): Promise<void> {
+    const url = await this.noteAttachments.getSignedUrl(att.path);
+    if (!url) {
+      this.toast.error('Could not open file', 'Unable to create download link.');
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  async deleteAttachment(att: NoteAttachment): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete attachment?',
+      message: `Remove "${att.displayName}" from this note?`
+    });
+    if (!ok) return;
+    const res = await this.noteAttachments.remove(att.path);
+    if (res.error) {
+      this.toast.error('Delete failed', res.error);
+      return;
+    }
+    this.attachments.update((curr) => curr.filter((a) => a.path !== att.path));
+    this.toast.info('Attachment removed', att.displayName);
   }
 
   async toggleFavorite(n: Note): Promise<void> {
