@@ -91,34 +91,72 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
         }
       </div>
     } @else {
-      <div class="sb-stack">
-        @for (p of visibleProjects(); track p.id) {
-          @let prog = store.getProjectProgress(p.id);
-          <article class="sb-card proj-list-row">
-            <div class="proj-list-row__main">
-              <a [routerLink]="['/projects', p.id]"><strong>{{ p.title }}</strong></a>
-              <span class="sb-badge sb-badge--accent">{{ labelFor(p.status) }}</span>
-              <span class="sb-muted tabular-nums">{{ prog.pct }}%</span>
-              @if (p.end_date) { <span class="sb-muted">Due {{ formatDate(p.end_date) }}</span> }
-            </div>
-            <div class="sb-row-actions">
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" title="Edit project" aria-label="Edit project" (click)="openEdit(p)"><app-icon name="edit" [size]="15" /></button>
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" [title]="p.is_archived ? 'Restore project' : 'Archive project'" [attr.aria-label]="p.is_archived ? 'Restore project' : 'Archive project'" (click)="toggleArchive(p)"><app-icon name="archive" [size]="15" /></button>
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" title="Delete permanently" aria-label="Delete project permanently" (click)="deleteProject(p)"><app-icon name="trash" [size]="15" /></button>
-            </div>
-          </article>
-        }
+      <!-- Image 3 Clean Projects Horizontal Data Table -->
+      <div class="sb-proj-table-wrap">
+        <table class="sb-proj-table">
+          <thead>
+            <tr>
+              <th>Project</th>
+              <th>Status</th>
+              <th>Progress</th>
+              <th>Tasks</th>
+              <th>Due Date</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of visibleProjects(); track p.id) {
+              @let prog = store.getProjectProgress(p.id);
+              @let late = p.end_date ? isOverdue(p.end_date, p.status) : false;
+              <tr>
+                <td>
+                  <a [routerLink]="['/projects', p.id]" class="sb-proj-cell">
+                    <span class="m-icon-tile"><app-icon name="folder-kanban" [size]="16" /></span>
+                    <div style="min-width:0;display:flex;flex-direction:column">
+                      <strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ p.title }}</strong>
+                      <small class="sb-muted" style="font-size:0.72rem">{{ getAreaName(p.area_id) || p.description || 'Project' }}</small>
+                    </div>
+                  </a>
+                </td>
+                <td><span class="sb-badge" [class.sb-badge--accent]="p.status === 'in_progress'" [class.sb-badge--solid-gold]="p.status === 'done'" [class.sb-badge--neutral]="p.status === 'inbox' || p.status === 'planned'">{{ labelFor(p.status) }}</span></td>
+                <td style="min-width:150px">
+                  <div style="display:flex;align-items:center">
+                    <div class="sb-progress" style="flex:1;margin-right:8px"><div class="sb-progress__fill" [style.width.%]="prog.pct"></div></div>
+                    <span class="sb-muted tabular-nums" style="font-size:0.74rem">{{ prog.pct }}%</span>
+                  </div>
+                </td>
+                <td class="tabular-nums sb-muted">{{ prog.completed }} / {{ prog.total }}</td>
+                <td [class.sb-overdue]="late" class="sb-muted">{{ p.end_date ? (late ? 'Overdue · ' : '') + formatDate(p.end_date) : '—' }}</td>
+                <td style="text-align:right">
+                  <div class="sb-row-actions">
+                    <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit project" (click)="openEdit(p)"><app-icon name="edit" [size]="14" /></button>
+                    <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" [attr.aria-label]="p.is_archived ? 'Restore project' : 'Archive project'" (click)="toggleArchive(p)"><app-icon name="archive" [size]="14" /></button>
+                    <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete project permanently" (click)="deleteProject(p)"><app-icon name="trash" [size]="14" /></button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
     }
 
     @if (modalOpen()) {
       <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
-        <div class="sb-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="sb-modal sb-modal--scroll" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <span class="sb-modal__handle" aria-hidden="true"></span>
           <div class="sb-modal__header">
-            <h2>{{ editingId() ? 'Edit Project' : 'New Project' }}</h2>
+            <div class="sb-modal__head-left">
+              <span class="sb-modal__icon"><app-icon name="folder-kanban" [size]="18" /></span>
+              <div class="sb-modal__title-group">
+                <h2>{{ editingId() ? 'Edit Project' : 'New Project' }}</h2>
+                <span class="sb-modal__subtitle">Organize deliverables and sprint dates.</span>
+              </div>
+            </div>
             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
           </div>
-          <form [formGroup]="form" (ngSubmit)="save()" class="sb-form-grid" novalidate>
+          <form [formGroup]="form" (ngSubmit)="save()" class="sb-modal__scroll-form" novalidate>
+            <div class="sb-modal__scroll-body sb-form-grid">
             <div class="sb-field sb-form-grid__full">
               <label for="proj-title" class="sb-label">Title</label>
               <input id="proj-title" type="text" formControlName="title" class="sb-input" />
@@ -176,9 +214,13 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
                 <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyDuration(90)">3 months</button>
               </div>
             </div>
-            <div class="sb-modal__actions sb-form-grid__full">
+            </div>
+            <div class="sb-modal__actions sb-modal__actions--stack">
+              <button type="submit" class="sb-btn sb-btn--primary sb-btn--cta-full">
+                <app-icon [name]="editingId() ? 'check' : 'plus'" [size]="16" />
+                <span>{{ editingId() ? 'Save Project' : 'Create Project' }}</span>
+              </button>
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
-              <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Project</button>
             </div>
           </form>
         </div>

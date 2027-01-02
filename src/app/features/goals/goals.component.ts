@@ -24,7 +24,7 @@ import { NativeGoalsComponent } from './native-goals.component';
     } @else {
     <app-page-header
       title="Goals"
-      subtitle="Outcome hierarchy: Goals → Sub-goals → Tasks with automatic completion progress."
+      subtitle="Track outcomes, break them into sub-goals and tasks, and stay in motion."
     >
       <div actions class="sb-row-actions">
         <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="openCreate()">
@@ -35,25 +35,14 @@ import { NativeGoalsComponent } from './native-goals.component';
     </app-page-header>
 
     <div class="sb-toolbar">
-      <div class="sb-tabs" role="tablist" aria-label="Filter goals">
+      <div class="home-task-tabs" role="tablist" aria-label="Filter goals" style="margin-bottom:0">
         @for (opt of filters; track opt.value) {
-          <button
-            type="button"
-            class="sb-tab"
-            [class.sb-tab--active]="statusFilter() === opt.value"
-            (click)="statusFilter.set(opt.value)"
-          >
-            {{ opt.label }}
+          <button type="button" class="home-task-tab" [class.home-task-tab--active]="statusFilter() === opt.value" (click)="statusFilter.set(opt.value)">
+            {{ opt.label }} <span class="tabular-nums">{{ countFor(opt.value) }}</span>
           </button>
         }
       </div>
-
-      <select
-        class="sb-select sort-select"
-        aria-label="Sort goals"
-        [value]="sortBy()"
-        (change)="onSortChange($event)"
-      >
+      <select class="sb-select" style="width:auto;min-width:160px" aria-label="Sort goals" [value]="sortBy()" (change)="onSortChange($event)">
         <option value="due_date">Sort: Due Date</option>
         <option value="progress">Sort: Progress</option>
         <option value="newest">Sort: Newest</option>
@@ -69,164 +58,144 @@ import { NativeGoalsComponent } from './native-goals.component';
         (action)="openCreate()"
       />
     } @else {
-      <div class="sb-grid-cards">
+      <!-- Image 3 & 9 3-Column Goal Cards -->
+      <div class="sb-goals-3col">
         @for (goal of filteredGoals(); track goal.id) {
           @let prog = store.getGoalProgress(goal.id);
-          @let areaName = getAreaName(goal.area_id);
-          <article class="goal-card sb-card sb-card--padded sb-card--interactive">
-            <div class="goal-card__top">
-              <app-progress-ring [percent]="prog.pct" [size]="56" [strokeWidth]="4.5" />
-              <div class="goal-card__title-wrap">
-                <div class="goal-card__badges">
-                  <span
-                    class="sb-badge"
-                    [class.sb-badge--solid-gold]="goal.status === 'completed'"
-                    [class.sb-badge--accent]="goal.status === 'active'"
-                    [class.sb-badge--neutral]="goal.status === 'archived'"
-                  >
-                    {{ goal.status }}
-                  </span>
-                  @if (goal.due_date && isOverdue(goal.due_date, goal.status)) {
-                    <span class="sb-badge sb-badge--danger">Overdue</span>
-                  }
-                </div>
-                <a [routerLink]="['/goals', goal.id]" class="goal-card__body">
-                  <h2>{{ goal.title }}</h2>
-                </a>
+          @let late = goal.due_date ? isOverdue(goal.due_date, goal.status) : false;
+          @let subs = subGoalsFor(goal.id);
+          <article class="sb-goal-card-pro">
+            <div class="sb-goal-card-pro__top">
+              <div class="sb-goal-card-pro__info">
+                <span class="sb-goal-card-pro__kicker">
+                  <i [style.background]="getAreaColor(goal.area_id)"></i>
+                  {{ getAreaName(goal.area_id) || 'Goal' }}
+                </span>
+                <a [routerLink]="['/goals', goal.id]" class="sb-goal-card-pro__title">{{ goal.title }}</a>
+                <span class="sb-goal-card-pro__sub tabular-nums">
+                  {{ prog.subGoalCount }} {{ prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }} · {{ prog.completed }}/{{ prog.total }} {{ prog.total === 1 ? 'task' : 'tasks' }}
+                </span>
               </div>
-              <div class="sb-row-actions">
-                <button
-                  type="button"
-                  class="sb-btn sb-btn--ghost sb-btn--icon"
-                  aria-label="Edit goal"
-                  (click)="openEdit(goal)"
-                >
-                  <app-icon name="edit" [size]="15" />
-                </button>
-                <button
-                  type="button"
-                  class="sb-btn sb-btn--ghost sb-btn--icon"
-                  aria-label="Delete goal"
-                  (click)="removeGoal(goal)"
-                >
-                  <app-icon name="trash" [size]="15" />
-                </button>
-              </div>
+              <app-progress-ring [percent]="prog.pct" [size]="64" [strokeWidth]="5.5" [subLabel]="goal.status === 'completed' ? 'done' : late ? 'late' : 'track'" />
             </div>
 
-            @if (goal.description) {
-              <p class="goal-card__desc">{{ goal.description }}</p>
+            @if (subs.length > 0) {
+              <div class="sb-goal-card-pro__subs">
+                @for (sg of subs.slice(0, 3); track sg.id) {
+                  @let sp = store.getSubGoalProgress(sg.id);
+                  <div class="sb-sub-mini">
+                    <div class="sb-sub-mini__row">
+                      <span class="sb-sub-mini__name">{{ sg.title }}</span>
+                      <span class="tabular-nums">{{ sp.completed }}/{{ sp.total }}</span>
+                    </div>
+                    <div class="sb-progress" style="height:3.5px"><div class="sb-progress__fill" [style.width.%]="sp.pct"></div></div>
+                  </div>
+                }
+              </div>
+            } @else if (goal.description) {
+              <p class="sb-muted" style="margin-bottom:10px;line-height:1.4">{{ goal.description }}</p>
             }
 
-            <div class="goal-card__progress">
-              <div class="goal-card__progress-row">
-                <span class="sb-muted tabular-nums">{{ prog.completed }} / {{ prog.total }} {{ prog.total === 1 ? 'task' : 'tasks' }} done</span>
-                <strong class="tabular-nums goal-card__subcount">{{ prog.subGoalCount }} {{ prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }}</strong>
-              </div>
-              <div class="sb-progress">
-                <div
-                  class="sb-progress__fill"
-                  [class.sb-progress__fill--success]="prog.pct === 100 && prog.total > 0"
-                  [style.width.%]="prog.pct"
-                ></div>
+            <div class="sb-sub-mini__foot">
+              <span [class.sb-overdue]="late">
+                {{ goal.due_date ? (late ? 'Overdue · ' : 'Due ') + formatDate(goal.due_date) : 'No due date' }}
+              </span>
+              <div class="sb-row-actions">
+                <a [routerLink]="['/goals', goal.id]" class="sb-btn sb-btn--ghost sb-btn--sm" style="height:26px;padding:0 8px">Open</a>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" style="width:28px;height:28px" aria-label="Edit goal" (click)="openEdit(goal)"><app-icon name="edit" [size]="14" /></button>
+                <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" style="width:28px;height:28px" aria-label="Delete goal" (click)="removeGoal(goal)"><app-icon name="trash" [size]="14" /></button>
               </div>
             </div>
-
-            <div class="goal-card__foot">
-              @if (areaName) {
-                <span class="sb-badge sb-badge--neutral">{{ areaName }}</span>
-              }
-              @if (goal.due_date) {
-                <span class="sb-muted" [class.sb-overdue]="isOverdue(goal.due_date, goal.status)">
-                  Due {{ formatDate(goal.due_date) }}
-                </span>
-              }
-            </div>
-
-            <a [routerLink]="['/goals', goal.id]" class="sb-btn sb-btn--secondary sb-btn--sm goal-card__open">
-              <span>Manage Sub-goals &amp; Tasks</span>
-              <app-icon name="arrow-right" [size]="14" />
-            </a>
           </article>
         }
       </div>
+      <button type="button" class="sb-dash-add-btn" (click)="openCreate()">
+        <app-icon name="plus" [size]="14" /><span>New Goal</span>
+      </button>
     }
 
+    <!-- Images 1 & 5 Add Goal Modal (with optional First Sub-goal creator!) -->
     @if (modalOpen()) {
-      <div class="sb-modal-backdrop" (click)="closeModal()">
-        <div class="sb-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
+        <div class="sb-modal sb-modal--scroll" role="dialog" aria-modal="true" aria-label="Goal editor" (click)="$event.stopPropagation()">
+          <span class="sb-modal__handle" aria-hidden="true"></span>
           <div class="sb-modal__header">
-            <h2>{{ editingId() ? 'Edit Goal' : 'New Goal' }}</h2>
-            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="closeModal()">
-              <app-icon name="x" [size]="18" />
-            </button>
+            <div class="sb-modal__head-left">
+              <span class="sb-modal__icon"><app-icon name="target" [size]="18" /></span>
+              <div class="sb-modal__title-group">
+                <h2>{{ editingId() ? 'Edit Goal' : 'Add Goal' }}</h2>
+                <span class="sb-modal__subtitle">Define where you're heading next.</span>
+              </div>
+            </div>
+            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
           </div>
 
-          <form [formGroup]="form" (ngSubmit)="saveGoal()" class="sb-form-grid" novalidate>
-            <div class="sb-field sb-form-grid__full">
-              <label for="goal-title" class="sb-label">Goal title</label>
-              <input id="goal-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Get a Java Full Stack job" />
-              @if (form.controls.title.invalid && submitted()) {
-                <span class="sb-field-error">Title is required (min 2 characters).</span>
-              }
-            </div>
-
-            <div class="sb-field sb-form-grid__full">
-              <label for="goal-desc" class="sb-label">Description</label>
-              <textarea id="goal-desc" rows="3" formControlName="description" class="sb-textarea" placeholder="Why this goal matters and what success looks like"></textarea>
-            </div>
-
-            @if (store.areas().length > 0) {
+          <form [formGroup]="form" (ngSubmit)="saveGoal()" class="sb-modal__scroll-form" novalidate>
+            <div class="sb-modal__scroll-body sb-form-grid">
               <div class="sb-field sb-form-grid__full">
-                <span class="sb-label">Area</span>
-                <div class="sb-choice-row">
-                  <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="!form.controls.area_id.value" (click)="form.controls.area_id.setValue('')">None</button>
-                  @for (area of store.areas(); track area.id) {
-                    <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="form.controls.area_id.value === area.id" (click)="form.controls.area_id.setValue(area.id)">
-                      <span class="sb-area-dot" [style.background]="area.color"></span>
-                      <span>{{ area.name }}</span>
+                <label for="goal-title" class="sb-label">Goal Title</label>
+                <input id="goal-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Launch personal portfolio" />
+                @if (form.controls.title.invalid && submitted()) { <span class="sb-field-error">Title is required (min 2 characters).</span> }
+              </div>
+
+              @if (store.areas().length > 0) {
+                <div class="sb-field sb-form-grid__full">
+                  <span class="sb-label">Area</span>
+                  <div class="sb-choice-row">
+                    <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="!form.controls.area_id.value" (click)="form.controls.area_id.setValue('')">None</button>
+                    @for (area of store.areas(); track area.id) {
+                      <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="form.controls.area_id.value === area.id" (click)="form.controls.area_id.setValue(area.id)">
+                        <span class="sb-area-dot" [style.background]="area.color"></span><span>{{ area.name }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <div class="sb-field sb-form-grid__full">
+                <label for="goal-due" class="sb-label">Target Date</label>
+                <input id="goal-due" type="date" formControlName="due_date" class="sb-input" />
+                <div class="sb-preset-chips">
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setHorizon(30)">+30 days</button>
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setHorizon(60)">+60 days</button>
+                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setHorizon(90)">+90 days</button>
+                  @if (form.controls.due_date.value) {
+                    <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="form.controls.due_date.setValue('')">Clear</button>
+                  }
+                </div>
+              </div>
+
+              @if (!editingId()) {
+                <div class="sb-field sb-form-grid__full">
+                  <label for="goal-first-sub" class="sb-label">First Sub-goal (Optional)</label>
+                  <input id="goal-first-sub" type="text" class="sb-input" placeholder="e.g. Angular preparation" [value]="firstSubGoalTitle()" (input)="firstSubGoalTitle.set(val($event))" />
+                  <small class="sb-muted" style="margin-top:4px;font-size:0.72rem">Break big goals into smaller, actionable steps.</small>
+                </div>
+              }
+
+              <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Status</span>
+                <div class="sb-step-track sb-step-track--3" role="radiogroup">
+                  @for (st of goalStatuses; track st.value) {
+                    <button type="button" class="sb-step-pill" [class.sb-step-pill--active]="form.controls.status.value === st.value" [class.sb-step-pill--gold]="st.value === 'completed'" (click)="form.controls.status.setValue(st.value)">
+                      <span class="sb-step-pill__dot"></span><span>{{ st.label }}</span>
                     </button>
                   }
                 </div>
               </div>
-            }
 
-            <div class="sb-field sb-form-grid__full">
-              <label for="goal-due" class="sb-label">Target due date</label>
-              <input id="goal-due" type="date" formControlName="due_date" class="sb-input" />
-              <div class="sb-preset-chips">
-                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setHorizon(30)">+30 days</button>
-                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setHorizon(60)">+60 days</button>
-                <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setHorizon(90)">+90 days</button>
-                @if (form.controls.due_date.value) {
-                  <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="form.controls.due_date.setValue('')">Clear</button>
-                }
+              <div class="sb-field sb-form-grid__full">
+                <label for="goal-desc" class="sb-label">Description</label>
+                <textarea id="goal-desc" rows="2" formControlName="description" class="sb-textarea" placeholder="Why this goal matters..."></textarea>
               </div>
             </div>
 
-            <div class="sb-field sb-form-grid__full">
-              <span class="sb-label">Status</span>
-              <div class="sb-step-track sb-step-track--3" role="radiogroup" aria-label="Goal status">
-                @for (st of goalStatuses; track st.value) {
-                  <button
-                    type="button"
-                    class="sb-step-pill"
-                    [class.sb-step-pill--active]="form.controls.status.value === st.value"
-                    [class.sb-step-pill--gold]="st.value === 'completed'"
-                    (click)="form.controls.status.setValue(st.value)"
-                  >
-                    <span class="sb-step-pill__dot"></span>
-                    <span>{{ st.label }}</span>
-                  </button>
-                }
-              </div>
-            </div>
-
-            <div class="sb-modal__actions sb-form-grid__full">
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="closeModal()">Cancel</button>
-              <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">
-                {{ editingId() ? 'Save Changes' : 'Create Goal' }}
+            <div class="sb-modal__actions sb-modal__actions--stack">
+              <button type="submit" class="sb-btn sb-btn--primary sb-btn--cta-full">
+                <app-icon [name]="editingId() ? 'check' : 'target'" [size]="16" />
+                <span>{{ editingId() ? 'Save Changes' : 'Create Goal' }}</span>
               </button>
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
             </div>
           </form>
         </div>
@@ -234,21 +203,7 @@ import { NativeGoalsComponent } from './native-goals.component';
     }
     }
   `,
-  styles: [
-    `
-      .sort-select { width: auto; min-width: 165px; }
-      .goal-card { display: flex; flex-direction: column; gap: var(--space-3); }
-      .goal-card__top { display: flex; align-items: flex-start; gap: 12px; }
-      .goal-card__title-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-      .goal-card__badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-      .goal-card__progress-row, .goal-card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-      .goal-card__body h2 { font-size: 1.02rem; font-weight: 600; line-height: 1.3; }
-      .goal-card__desc { font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.45; }
-      .goal-card__subcount { font-size: 0.78rem; color: var(--accent-text); }
-      .goal-card__progress { display: flex; flex-direction: column; gap: 6px; }
-      .goal-card__open { width: 100%; margin-top: 2px; }
-    `
-  ]
+  styles: [``]
 })
 export class GoalsComponent {
   readonly store = inject(SecondBrainStore);
@@ -263,31 +218,18 @@ export class GoalsComponent {
     { value: 'archived', label: 'Archived' },
     { value: 'all', label: 'All' }
   ];
-
   readonly goalStatuses: { value: GoalStatus; label: string }[] = [
     { value: 'active', label: 'Active' },
     { value: 'completed', label: 'Completed' },
     { value: 'archived', label: 'Archived' }
   ];
 
-  constructor() {
-    effect(() => {
-      if (!this.layout.isNativeApp() && this.layout.captureIntent() === 'goal') {
-        this.layout.clearCaptureIntent();
-        this.openCreate();
-      }
-    });
-  }
-
-  setHorizon(days: number): void {
-    this.form.controls.due_date.setValue(addDays(toIsoDate(), days));
-  }
-
   readonly statusFilter = signal<'all' | GoalStatus>('all');
   readonly sortBy = signal<'due_date' | 'progress' | 'newest'>('due_date');
   readonly modalOpen = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly submitted = signal(false);
+  readonly firstSubGoalTitle = signal('');
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(2)]],
@@ -301,16 +243,10 @@ export class GoalsComponent {
     const filter = this.statusFilter();
     const sort = this.sortBy();
     let list = this.store.goals();
-    if (filter !== 'all') {
-      list = list.filter((g) => g.status === filter);
-    }
+    if (filter !== 'all') list = list.filter((g) => g.status === filter);
     return [...list].sort((a, b) => {
-      if (sort === 'progress') {
-        return this.store.getGoalProgress(b.id).pct - this.store.getGoalProgress(a.id).pct;
-      }
-      if (sort === 'due_date') {
-        return (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31');
-      }
+      if (sort === 'progress') return this.store.getGoalProgress(b.id).pct - this.store.getGoalProgress(a.id).pct;
+      if (sort === 'due_date') return (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31');
       return b.created_at.localeCompare(a.created_at);
     });
   });
@@ -318,17 +254,35 @@ export class GoalsComponent {
   formatDate = formatShortDate;
   isOverdue = isOverdueDate;
 
+  constructor() {
+    effect(() => {
+      if (!this.layout.isNativeApp() && this.layout.captureIntent() === 'goal') {
+        this.layout.clearCaptureIntent();
+        this.openCreate();
+      }
+    });
+  }
+
+  val(event: Event): string { return (event.target as HTMLInputElement).value; }
+  countFor(f: 'all' | GoalStatus): number {
+    return f === 'all' ? this.store.goals().length : this.store.goals().filter((g) => g.status === f).length;
+  }
+  subGoalsFor(goalId: string) {
+    return this.store.subGoals().filter((sg) => sg.goal_id === goalId).sort((a, b) => a.sort_order - b.sort_order);
+  }
   getAreaName(areaId: string | null): string {
     return areaId ? this.store.areas().find((a) => a.id === areaId)?.name ?? '' : '';
   }
-
-  onSortChange(event: Event): void {
-    this.sortBy.set((event.target as HTMLSelectElement).value as 'due_date' | 'progress' | 'newest');
+  getAreaColor(areaId: string | null): string {
+    return areaId ? this.store.areas().find((a) => a.id === areaId)?.color ?? '#c9a86a' : '#c9a86a';
   }
+  setHorizon(days: number): void { this.form.controls.due_date.setValue(addDays(toIsoDate(), days)); }
+  onSortChange(event: Event): void { this.sortBy.set((event.target as HTMLSelectElement).value as 'due_date' | 'progress' | 'newest'); }
 
   openCreate(): void {
     this.editingId.set(null);
     this.submitted.set(false);
+    this.firstSubGoalTitle.set('');
     this.form.reset({ title: '', description: '', area_id: '', due_date: '', status: 'active' });
     this.modalOpen.set(true);
   }
@@ -336,51 +290,34 @@ export class GoalsComponent {
   openEdit(goal: Goal): void {
     this.editingId.set(goal.id);
     this.submitted.set(false);
-    this.form.reset({
-      title: goal.title,
-      description: goal.description,
-      area_id: goal.area_id ?? '',
-      due_date: goal.due_date ?? '',
-      status: goal.status
-    });
+    this.firstSubGoalTitle.set('');
+    this.form.reset({ title: goal.title, description: goal.description, area_id: goal.area_id ?? '', due_date: goal.due_date ?? '', status: goal.status });
     this.modalOpen.set(true);
-  }
-
-  closeModal(): void {
-    this.modalOpen.set(false);
   }
 
   async saveGoal(): Promise<void> {
     this.submitted.set(true);
-    if (this.form.invalid) {
-      return;
-    }
+    if (this.form.invalid) return;
     const raw = this.form.getRawValue();
-    const payload = {
-      title: raw.title.trim(),
-      description: raw.description.trim(),
-      area_id: raw.area_id || null,
-      due_date: raw.due_date || null,
-      status: raw.status
-    };
-
+    const payload = { title: raw.title.trim(), description: raw.description.trim(), area_id: raw.area_id || null, due_date: raw.due_date || null, status: raw.status };
     const id = this.editingId();
     if (id) {
       await this.store.updateGoal(id, payload);
       this.toast.success('Goal updated', payload.title);
     } else {
-      await this.store.createGoal(payload);
-      this.toast.success('Goal created', 'Add sub-goals and tasks to track auto progress.');
+      const created = await this.store.createGoal(payload);
+      const firstSub = this.firstSubGoalTitle().trim();
+      if (firstSub) {
+        await this.store.createSubGoal({ goal_id: created.id, title: firstSub, description: '', due_date: null, status: 'active' });
+      }
+      this.toast.success('Goal created', firstSub ? `Added sub-goal "${firstSub}".` : 'Add sub-goals and tasks to track auto progress.');
     }
-    this.closeModal();
+    this.modalOpen.set(false);
   }
 
   async removeGoal(goal: Goal): Promise<void> {
     const prog = this.store.getGoalProgress(goal.id);
-    const ok = await this.confirm.ask({
-      title: 'Delete goal?',
-      message: `Delete "${goal.title}" along with ${prog.subGoalCount} ${prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals'} and ${prog.total} ${prog.total === 1 ? 'task' : 'tasks'}? This cannot be undone.`
-    });
+    const ok = await this.confirm.ask({ title: 'Delete goal?', message: `Delete "${goal.title}" along with ${prog.subGoalCount} ${prog.subGoalCount === 1 ? 'sub-goal' : 'sub-goals'} and ${prog.total} ${prog.total === 1 ? 'task' : 'tasks'}? This cannot be undone.` });
     if (!ok) return;
     await this.store.deleteGoal(goal.id);
     this.toast.info('Goal deleted', goal.title);

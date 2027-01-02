@@ -15,6 +15,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
     @if (layout.mobileMenuOpen()) {
       <div class="mobile-sheet-backdrop" (click)="layout.closeMobileMenu()">
         <div class="mobile-sheet sb-card" role="dialog" aria-modal="true" aria-label="All navigation modules" (click)="$event.stopPropagation()">
+          <span class="sb-modal__handle" style="display: block; margin: -4px auto 12px" aria-hidden="true"></span>
           <div class="mobile-sheet__header">
             <span>All Modules</span>
             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Close navigation menu" (click)="layout.closeMobileMenu()">
@@ -121,7 +122,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
       .mobile-nav__fab--outline { width: 52px; height: 52px; margin-top: -16px; background: var(--bg-card); color: var(--accent-text); border: 1.5px solid var(--gold-champagne); box-shadow: 0 0 0 5px var(--bg-canvas); }
       .mobile-nav__fab:active { transform: scale(0.94); }
       .mobile-sheet-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-modal); background: var(--backdrop); display: flex; align-items: flex-end; }
-      .mobile-sheet { width: 100%; max-height: 82vh; overflow-y: auto; background: var(--bg-glass); backdrop-filter: blur(18px); border: 1px solid var(--border-default); border-bottom: none; border-radius: 16px 16px 0 0; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+      .mobile-sheet { width: 100%; max-height: 82vh; overflow-y: auto; background: var(--bg-glass); backdrop-filter: blur(18px); border: 1px solid var(--border-default); border-bottom: none; border-radius: 22px 22px 0 0; padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
       .mobile-sheet__header { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: .95rem; margin-bottom: 14px; }
       .mobile-sheet__group { margin-bottom: 16px; }
       .mobile-sheet__group-title { font-size: .65rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); margin-bottom: 8px; }

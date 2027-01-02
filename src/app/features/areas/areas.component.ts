@@ -61,12 +61,20 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
     @if (modalOpen()) {
       <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
-        <div class="sb-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="sb-modal sb-modal--scroll" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <span class="sb-modal__handle" aria-hidden="true"></span>
           <div class="sb-modal__header">
-            <h2>{{ editingId() ? 'Edit Area' : 'New Area' }}</h2>
+            <div class="sb-modal__head-left">
+              <span class="sb-modal__icon"><app-icon name="layers" [size]="18" /></span>
+              <div class="sb-modal__title-group">
+                <h2>{{ editingId() ? 'Edit Area' : 'New Area' }}</h2>
+                <span class="sb-modal__subtitle">Organize goals, projects, and notes by domain.</span>
+              </div>
+            </div>
             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
           </div>
-          <form [formGroup]="form" (ngSubmit)="save()" class="sb-form-grid" novalidate>
+          <form [formGroup]="form" (ngSubmit)="save()" class="sb-modal__scroll-form" novalidate>
+            <div class="sb-modal__scroll-body sb-form-grid">
             <div class="sb-field sb-form-grid__full">
               <label for="area-name" class="sb-label">Name</label>
               <input id="area-name" type="text" formControlName="name" class="sb-input" placeholder="e.g. Learning" />
@@ -96,9 +104,12 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
                 <input id="area-color" type="color" formControlName="color" class="color-picker-dot" aria-label="Custom color" />
               </div>
             </div>
-            <div class="sb-modal__actions sb-form-grid__full">
+            </div>
+            <div class="sb-modal__actions sb-modal__actions--stack">
+              <button type="submit" class="sb-btn sb-btn--primary sb-btn--cta-full">
+                <app-icon [name]="editingId() ? 'check' : 'plus'" [size]="16" /><span>Save Area</span>
+              </button>
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
-              <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Area</button>
             </div>
           </form>
         </div>

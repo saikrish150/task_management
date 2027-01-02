@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NAV_SECTIONS } from '../../../core/models/navigation.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { SecondBrainStore } from '../../../core/services/data-store.service';
 import { LayoutService } from '../../../core/services/layout.service';
 import { ThemeService } from '../../../core/services/theme.service';
+import { getStartOfWeek } from '../../../core/utils/date.util';
 import { AppIconComponent } from '../../components/icon/icon.component';
 
 @Component({
@@ -95,9 +97,12 @@ import { AppIconComponent } from '../../components/icon/icon.component';
                     class="sidebar__link"
                     [title]="layout.sidebarCollapsed() ? item.label : ''"
                   >
-                    <app-icon [name]="item.icon" [size]="18" />
+                    <app-icon [name]="item.icon" [size]="17" />
                     @if (!layout.sidebarCollapsed()) {
                       <span class="sidebar__link-text">{{ item.label }}</span>
+                      @if (badgeFor(item.id); as count) {
+                        <span class="sidebar__count tabular-nums">{{ count }}</span>
+                      }
                     }
                   </a>
                 </li>
@@ -105,7 +110,37 @@ import { AppIconComponent } from '../../components/icon/icon.component';
             </ul>
           </div>
         }
+
+        @if (!layout.sidebarCollapsed() && topAreas().length > 0) {
+          <div class="sidebar__group">
+            <p class="sidebar__group-title">Spaces</p>
+            <ul class="sidebar__list">
+              @for (a of topAreas(); track a.id) {
+                <li>
+                  <a [routerLink]="['/areas', a.id]" routerLinkActive="sidebar__link--active" class="sidebar__link sidebar__space">
+                    <span class="sb-area-dot" [style.background]="a.color"></span>
+                    <span class="sidebar__link-text">{{ a.name }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        }
       </nav>
+
+      @if (!layout.sidebarCollapsed()) {
+        <a routerLink="/review" class="sidebar__review-card" title="Weekly Review">
+          <div class="sidebar__review-top">
+            <app-icon name="sparkles" [size]="14" />
+            <span>Weekly Review</span>
+            <app-icon name="chevron-right" [size]="13" class="sidebar__review-arrow" />
+          </div>
+          <small>{{ reviewDoneThisWeek() ? 'Completed this week' : 'Review & plan next week' }}</small>
+          <div class="sb-progress" style="margin-top: 6px">
+            <div class="sb-progress__fill" [style.width.%]="reviewDoneThisWeek() ? 100 : 35"></div>
+          </div>
+        </a>
+      }
 
       <div class="sidebar__footer">
         <a
@@ -201,6 +236,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
       .sidebar__link--active, .sidebar__link--active:hover { background: var(--bg-active); color: var(--accent-text); font-weight: 600; }
       .sidebar__link--active::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px; border-radius: 2px; background: var(--gold-metallic); }
       .sidebar__link-text, .sidebar__profile-meta strong, .sidebar__profile-meta small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sidebar__link-text { flex: 1; min-width: 0; }
       .sidebar__footer { padding-top: 6px; margin-top: 6px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 1px; }
       .sidebar__profile { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 10px; background: var(--bg-subtle); border: 1px solid var(--border-subtle); }
       .sidebar__profile:hover { border-color: var(--border-strong); }
@@ -218,5 +254,32 @@ export class SidebarComponent {
   readonly layout = inject(LayoutService);
   readonly theme = inject(ThemeService);
   readonly auth = inject(AuthService);
+  private readonly store = inject(SecondBrainStore);
   readonly sections = NAV_SECTIONS;
+
+  readonly topAreas = computed(() => this.store.areas().slice(0, 4));
+  readonly reviewDoneThisWeek = computed(() => {
+    const start = getStartOfWeek();
+    return this.store.reviews().some((r) => r.week_start === start);
+  });
+
+  badgeFor(id: string): number | null {
+    if (id === 'tasks') {
+      const n = this.store.tasks().filter((t) => t.status !== 'done').length;
+      return n > 0 ? n : null;
+    }
+    if (id === 'goals') {
+      const n = this.store.goals().filter((g) => g.status === 'active').length;
+      return n > 0 ? n : null;
+    }
+    if (id === 'reminders') {
+      const n = this.store.activeRemindersCount();
+      return n > 0 ? n : null;
+    }
+    if (id === 'projects') {
+      const n = this.store.activeProjectsCount();
+      return n > 0 ? n : null;
+    }
+    return null;
+  }
 }

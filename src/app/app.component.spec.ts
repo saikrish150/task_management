@@ -19,6 +19,7 @@ import { HabitsComponent } from './features/habits/habits.component';
 import { TasksComponent } from './features/tasks/tasks.component';
 import { cloneDrawingDoc } from './features/notes/drawing-canvas.component';
 import { ConfirmDialogService } from './core/services/confirm-dialog.service';
+import { HabitPrefsService } from './core/services/habit-prefs.service';
 import { getStartOfWeek } from './core/utils/date.util';
 import { routes } from './app.routes';
 
@@ -310,9 +311,32 @@ describe('Second Brain — Full Functional Test Suite', () => {
     const dashWeb = TestBed.createComponent(DashboardComponent);
     dashWeb.detectChanges();
     expect(dashWeb.nativeElement.textContent).toContain('Daily Habits');
-    expect(dashWeb.nativeElement.textContent).toContain('Goals Overview');
+    expect(dashWeb.nativeElement.textContent).toContain('Goals');
+    expect(dashWeb.nativeElement.textContent).toContain('Completion');
     expect(dashWeb.nativeElement.textContent).toContain('Weekly Progress');
     expect(dashWeb.nativeElement.textContent).not.toContain('Daily Focus');
+  });
+
+  it('HabitPrefsService persists visual metadata and GoalsComponent creates optional first sub-goal', async () => {
+    const prefs = TestBed.inject(HabitPrefsService);
+    prefs.set('hab-1', { icon: 'sparkles', color: '#10b981', frequency: 'weekdays', days: [0, 1, 2, 3, 4] });
+    expect(prefs.get('hab-1').icon).toBe('sparkles');
+    expect(prefs.get('hab-1').days.length).toBe(5);
+    prefs.remove('hab-1');
+    expect(prefs.get('hab-1').icon).toBe('flame');
+
+    const layout = TestBed.inject(LayoutService);
+    layout.isNativeApp.set(false);
+    const { store } = enableIsolatedStoreMode();
+    const gFix = TestBed.createComponent(GoalsComponent);
+    gFix.detectChanges();
+    gFix.componentInstance.openCreate();
+    gFix.componentInstance.form.patchValue({ title: 'Ship v2', status: 'active' });
+    gFix.componentInstance.firstSubGoalTitle.set('Design tokens');
+    await gFix.componentInstance.saveGoal();
+    const goal = store.goals().find((g) => g.title === 'Ship v2');
+    expect(goal).toBeTruthy();
+    expect(store.subGoals().some((sg) => sg.goal_id === goal!.id && sg.title === 'Design tokens')).toBeTrue();
   });
 
   it('cloneDrawingDoc deep-clones strokes and texts without structuredClone (WebView 83 safe)', () => {

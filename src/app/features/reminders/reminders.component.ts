@@ -7,12 +7,12 @@ import { SecondBrainStore } from '../../core/services/data-store.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ToastService } from '../../core/services/toast.service';
-import { formatDateTime, toIsoDate, toLocalDateTimeInput } from '../../core/utils/date.util';
+import { addDays, formatDateTime, toIsoDate, toLocalDateTimeInput } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
-type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
+type ReminderTab = 'all' | 'today' | 'upcoming' | 'overdue' | 'completed';
 
 @Component({
   selector: 'app-reminders',
@@ -22,7 +22,7 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
   template: `
     <app-page-header
       title="Reminders"
-      subtitle="Timed alerts with repeat rules, snooze, browser notifications, and Android local notifications."
+      subtitle="Vertical alert timeline with repeat rules, snooze, and browser / Android local notifications."
     >
       <div actions class="sb-row-actions">
         @if (notifications.permission() !== 'granted' && notifications.permission() !== 'unsupported') {
@@ -33,113 +33,140 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
         }
         <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="openCreate()">
           <app-icon name="plus" [size]="15" />
-          <span>New Reminder</span>
+          <span>Add Reminder</span>
         </button>
       </div>
     </app-page-header>
 
     <div class="sb-toolbar">
-      <div class="sb-tabs" role="tablist">
+      <div class="home-task-tabs" role="tablist" style="margin-bottom:0">
         @for (tab of tabs; track tab.id) {
-          <button type="button" class="sb-tab" [class.sb-tab--active]="activeTab() === tab.id" (click)="activeTab.set(tab.id)">
-            {{ tab.label }}
+          <button
+            type="button"
+            class="home-task-tab"
+            [class.home-task-tab--active]="activeTab() === tab.id"
+            [class.home-task-tab--danger]="tab.id === 'overdue' && tabCount('overdue') > 0"
+            (click)="activeTab.set(tab.id)"
+          >
+            {{ tab.label }} <span class="tabular-nums">{{ tabCount(tab.id) }}</span>
           </button>
         }
       </div>
       <span class="sb-badge" [class.sb-badge--success]="notifications.permission() === 'granted'" [class.sb-badge--neutral]="notifications.permission() !== 'granted'">
-        Notifications: {{ notifications.permission() }}
+        Alerts: {{ notifications.permission() }}
       </span>
     </div>
 
-    @if (filteredReminders().length === 0) {
+    @if (groupedReminders().length === 0) {
       <app-empty-state
         icon="bell"
         title="No reminders in this view"
-        description="Schedule reminders for tasks, goals, habits, job follow-ups, or standalone notes."
+        description="Schedule timed alerts for tasks, goals, habits, job follow-ups, or standalone reminders."
         actionLabel="Create Reminder"
         (action)="openCreate()"
       />
     } @else {
-      <div class="sb-stack">
-        @for (r of filteredReminders(); track r.id) {
-          <article class="sb-card rem-row" [class.rem-row--overdue]="isOverdue(r)">
-            <div class="rem-row__main">
-              <div class="rem-row__head">
-                <strong [class.sb-done-text]="r.status === 'done'">{{ r.title }}</strong>
-                <span class="sb-badge sb-badge--neutral">{{ r.entity_type.replace('_', ' ') }}</span>
-                @if (r.repeat_rule !== 'none') {
-                  <span class="sb-badge sb-badge--accent">{{ r.repeat_rule }}</span>
-                }
+      @for (grp of groupedReminders(); track grp.id) {
+        <div class="sb-group-bar">
+          <div class="sb-group-bar__left" [class.sb-group-bar__left--overdue]="grp.id === 'overdue'">
+            <span>{{ grp.label }}</span>
+            <span class="sb-group-bar__count tabular-nums" [class.sb-group-bar__count--red]="grp.id === 'overdue'">{{ grp.items.length }}</span>
+          </div>
+        </div>
+        <div class="sb-timeline">
+          @for (r of grp.items; track r.id) {
+            @let target = targetIso(r);
+            @let late = isOverdue(r);
+            <div class="sb-timeline__item">
+              <span class="sb-timeline__time tabular-nums" [class.sb-overdue]="late">{{ shortTime(target) }}</span>
+              <div class="sb-timeline__rail">
+                <span class="sb-timeline__dot" [class.sb-timeline__dot--red]="late"></span>
               </div>
-              @if (r.note) {
-                <p class="sb-muted">{{ r.note }}</p>
-              }
-              <small class="rem-time" [class.sb-overdue]="isOverdue(r)">
-                {{ formatDT(r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at) }}
-                @if (r.status === 'snoozed') { · Snoozed }
-              </small>
+              <article class="sb-timeline__card" [class.sb-timeline__card--overdue]="late">
+                <div class="rem-card__head">
+                  <div class="rem-card__title-wrap">
+                    <strong [class.sb-done-text]="r.status === 'done'">{{ r.title }}</strong>
+                    <div class="rem-card__badges">
+                      @if (late) { <span class="sb-badge sb-badge--danger">Overdue</span> }
+                      <span class="sb-badge sb-badge--neutral">{{ r.entity_type.replace('_', ' ') }}</span>
+                      @if (r.repeat_rule !== 'none') {
+                        <span class="sb-badge sb-badge--accent">{{ r.repeat_rule }}</span>
+                      }
+                    </div>
+                  </div>
+                  <div class="sb-row-actions">
+                    <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit reminder" (click)="openEdit(r)"><app-icon name="edit" [size]="14" /></button>
+                    <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete reminder" (click)="deleteReminder(r)"><app-icon name="trash" [size]="14" /></button>
+                  </div>
+                </div>
+                @if (r.note) { <p class="sb-muted" style="margin-top:4px">{{ r.note }}</p> }
+                <div class="rem-card__foot">
+                  <small class="rem-time" [class.sb-overdue]="late">
+                    {{ formatDT(target) }}@if (r.status === 'snoozed') { · Snoozed }
+                  </small>
+                  @if (r.status !== 'done') {
+                    <div class="sb-row-actions">
+                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="snoozePreset(r)">
+                        <app-icon name="clock" [size]="13" /><span>Snooze</span>
+                      </button>
+                      <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="complete(r)">
+                        <app-icon name="check" [size]="13" /><span>Done</span>
+                      </button>
+                    </div>
+                  }
+                </div>
+              </article>
             </div>
-            <div class="sb-row-actions rem-row__actions">
-              @if (r.status !== 'done') {
-                <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="store.snoozeReminder(r.id, '1h')">+1h</button>
-                <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="store.snoozeReminder(r.id, 'tomorrow')">Tomorrow</button>
-                <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="complete(r)">Done</button>
-              }
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Edit reminder" (click)="openEdit(r)">
-                <app-icon name="edit" [size]="15" />
-              </button>
-              <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Delete reminder" (click)="deleteReminder(r)">
-                <app-icon name="trash" [size]="15" />
-              </button>
-            </div>
-          </article>
-        }
-      </div>
+          }
+        </div>
+      }
+      <button type="button" class="sb-dash-add-btn" (click)="openCreate()">
+        <app-icon name="plus" [size]="14" />
+        <span>Add reminder</span>
+      </button>
     }
 
+    <!-- Images 1 & 5 Add Reminder Modal (Desktop Centered / Mobile Bottom Sheet) -->
     @if (modalOpen()) {
       <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
         <div class="sb-modal sb-modal--scroll" role="dialog" aria-modal="true" aria-label="Reminder editor" (click)="$event.stopPropagation()">
+          <span class="sb-modal__handle" aria-hidden="true"></span>
           <div class="sb-modal__header">
-            <h2>{{ editingId() ? 'Edit Reminder' : 'New Reminder' }}</h2>
-            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)">
-              <app-icon name="x" [size]="18" />
-            </button>
+            <div class="sb-modal__head-left">
+              <span class="sb-modal__icon"><app-icon name="bell" [size]="18" /></span>
+              <div class="sb-modal__title-group">
+                <h2>{{ editingId() ? 'Edit Reminder' : 'Add Reminder' }}</h2>
+                <span class="sb-modal__subtitle">Never miss what matters.</span>
+              </div>
+            </div>
+            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
           </div>
+
           <form [formGroup]="form" (ngSubmit)="save()" class="sb-modal__scroll-form" novalidate>
             <div class="sb-modal__scroll-body sb-form-grid">
               <div class="sb-field sb-form-grid__full">
-                <label for="rem-title" class="sb-label">Title</label>
-                <input id="rem-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Follow up with recruiter" />
-                @if (form.controls.title.invalid && submitted()) {
-                  <span class="sb-field-error">Title is required.</span>
-                }
+                <label for="rem-title" class="sb-label">Reminder Title</label>
+                <input id="rem-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Submit expense report" />
+                @if (form.controls.title.invalid && submitted()) { <span class="sb-field-error">Title is required.</span> }
               </div>
 
               <div class="sb-field sb-form-grid__full">
-                <label for="rem-at" class="sb-label">When</label>
-                <div class="sb-preset-chips" style="margin-top: 0; margin-bottom: 8px">
+                <label for="rem-at" class="sb-label">Date &amp; Time</label>
+                <div class="sb-preset-chips" style="margin-top:0;margin-bottom:8px">
                   <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyTimePreset('30m')">In 30m</button>
                   <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyTimePreset('1h')">In 1h</button>
                   <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyTimePreset('tonight')">Tonight 8 PM</button>
                   <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="applyTimePreset('tomorrow')">Tomorrow 9 AM</button>
                 </div>
                 <input id="rem-at" type="datetime-local" formControlName="remind_at" class="sb-input" />
-                @if (form.controls.remind_at.invalid && submitted()) {
-                  <span class="sb-field-error">Pick a valid date &amp; time.</span>
-                }
+                @if (form.controls.remind_at.invalid && submitted()) { <span class="sb-field-error">Pick a valid date &amp; time.</span> }
               </div>
 
               <div class="sb-field sb-form-grid__full">
                 <span class="sb-label">Repeat</span>
                 <div class="sb-step-track" role="radiogroup" aria-label="Repeat frequency">
                   @for (rep of repeatOptions; track rep.value) {
-                    <button
-                      type="button"
-                      class="sb-step-pill"
-                      [class.sb-step-pill--active]="form.controls.repeat_rule.value === rep.value"
-                      (click)="form.controls.repeat_rule.setValue(rep.value)"
-                    >
+                    <button type="button" class="sb-step-pill" [class.sb-step-pill--active]="form.controls.repeat_rule.value === rep.value" (click)="form.controls.repeat_rule.setValue(rep.value)">
                       {{ rep.label }}
                     </button>
                   }
@@ -147,15 +174,21 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
               </div>
 
               <div class="sb-field sb-form-grid__full">
-                <span class="sb-label">Linked to</span>
+                <span class="sb-label">Snooze Default</span>
+                <div class="sb-choice-row">
+                  @for (sn of snoozeOptions; track sn.value) {
+                    <button type="button" class="sb-choice-chip" [class.sb-choice-chip--active]="defaultSnooze() === sn.value" (click)="defaultSnooze.set(sn.value)">
+                      {{ sn.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Link to</span>
                 <div class="sb-entity-grid" role="radiogroup" aria-label="Reminder link type">
                   @for (ent of entityOptions; track ent.value) {
-                    <button
-                      type="button"
-                      class="sb-entity-tile"
-                      [class.sb-entity-tile--active]="form.controls.entity_type.value === ent.value"
-                      (click)="form.controls.entity_type.setValue(ent.value)"
-                    >
+                    <button type="button" class="sb-entity-tile" [class.sb-entity-tile--active]="form.controls.entity_type.value === ent.value" (click)="form.controls.entity_type.setValue(ent.value)">
                       <app-icon [name]="ent.icon" [size]="16" />
                       <span>{{ ent.label }}</span>
                     </button>
@@ -167,10 +200,25 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
                 <label for="rem-note" class="sb-label">Note</label>
                 <textarea id="rem-note" rows="2" formControlName="note" class="sb-textarea" placeholder="Extra context for this alert..."></textarea>
               </div>
+
+              <div class="sb-form-grid__full sb-toggle-card">
+                <button type="button" class="sb-toggle-card__head" (click)="askPermission()">
+                  <app-icon name="bell" [size]="16" class="sb-toggle-card__icon" />
+                  <div class="sb-toggle-card__title" style="display:flex;flex-direction:column;">
+                    <span>Push Notification</span>
+                    <small style="font-weight:400;color:var(--text-muted);font-size:0.7rem">Status: {{ notifications.permission() }}</small>
+                  </div>
+                  <span class="sb-switch" [class.sb-switch--on]="notifications.permission() === 'granted'" aria-hidden="true"></span>
+                </button>
+              </div>
             </div>
-            <div class="sb-modal__actions">
+
+            <div class="sb-modal__actions sb-modal__actions--stack">
+              <button type="submit" class="sb-btn sb-btn--primary sb-btn--cta-full">
+                <app-icon [name]="editingId() ? 'check' : 'plus'" [size]="16" />
+                <span>{{ editingId() ? 'Save Changes' : 'Add Reminder' }}</span>
+              </button>
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
-              <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Reminder</button>
             </div>
           </form>
         </div>
@@ -179,15 +227,13 @@ type ReminderTab = 'today' | 'upcoming' | 'overdue' | 'completed';
   `,
   styles: [
     `
-      .rem-row { display: flex; align-items: center; justify-content: space-between; padding: var(--space-4); flex-wrap: wrap; }
-      .rem-row > * { margin-bottom: 4px; }
-      .rem-row--overdue { border-color: rgba(225, 29, 46, 0.36); }
-      .rem-row__main { flex: 1; min-width: 220px; display: flex; flex-direction: column; margin-right: 12px; }
-      .rem-row__main > * + * { margin-top: 4px; }
-      .rem-row__head { display: flex; align-items: center; flex-wrap: wrap; }
-      .rem-row__head > * { margin: 0 6px 4px 0; }
-      .rem-time { font-size: 0.84rem; font-weight: 600; color: var(--accent-text); }
-      .rem-row__actions { flex-wrap: wrap; }
+      .rem-card__head { display: flex; align-items: flex-start; justify-content: space-between; }
+      .rem-card__title-wrap { flex: 1; min-width: 0; margin-right: 8px; }
+      .rem-card__title-wrap strong { font-size: 0.92rem; display: block; }
+      .rem-card__badges { display: flex; flex-wrap: wrap; margin-top: 5px; }
+      .rem-card__badges > * { margin: 0 5px 3px 0; }
+      .rem-card__foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 8px; }
+      .rem-time { font-size: 0.78rem; font-weight: 600; color: var(--accent-text); margin-bottom: 4px; }
     `
   ]
 })
@@ -200,17 +246,23 @@ export class RemindersComponent {
   private readonly toast = inject(ToastService);
 
   readonly tabs: { id: ReminderTab; label: string }[] = [
+    { id: 'all', label: 'All' },
     { id: 'today', label: 'Today' },
     { id: 'upcoming', label: 'Upcoming' },
     { id: 'overdue', label: 'Overdue' },
-    { id: 'completed', label: 'Completed' }
+    { id: 'completed', label: 'Done' }
   ];
 
   readonly repeatOptions: { value: RepeatRule; label: string }[] = [
-    { value: 'none', label: 'Once' },
+    { value: 'none', label: 'Never' },
     { value: 'daily', label: 'Daily' },
     { value: 'weekly', label: 'Weekly' },
     { value: 'monthly', label: 'Monthly' }
+  ];
+
+  readonly snoozeOptions: { value: '1h' | 'tomorrow'; label: string }[] = [
+    { value: '1h', label: '+1 hour' },
+    { value: 'tomorrow', label: 'Tomorrow 9 AM' }
   ];
 
   readonly entityOptions: { value: ReminderEntityType; label: string; icon: IconName }[] = [
@@ -222,7 +274,8 @@ export class RemindersComponent {
     { value: 'job_application', label: 'Job App', icon: 'briefcase' }
   ];
 
-  readonly activeTab = signal<ReminderTab>('upcoming');
+  readonly activeTab = signal<ReminderTab>('all');
+  readonly defaultSnooze = signal<'1h' | 'tomorrow'>('1h');
   readonly modalOpen = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly submitted = signal(false);
@@ -235,19 +288,33 @@ export class RemindersComponent {
     entity_type: ['standalone' as ReminderEntityType]
   });
 
-  readonly filteredReminders = computed(() => {
+  readonly groupedReminders = computed(() => {
     const tab = this.activeTab();
     const today = toIsoDate();
-    const now = Date.now();
-    return this.store.reminders().filter((r) => {
-      if (tab === 'completed') return r.status === 'done';
-      if (r.status === 'done') return false;
-      const targetIso = r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
-      const ms = new Date(targetIso).getTime();
-      if (tab === 'overdue') return ms < now;
-      if (tab === 'today') return targetIso.slice(0, 10) === today;
-      return ms >= now;
-    });
+    const tomorrow = addDays(today, 1);
+    const all = this.store.reminders();
+    if (tab === 'completed') {
+      const done = all.filter((r) => r.status === 'done');
+      return done.length ? [{ id: 'done', label: 'Completed', items: done }] : [];
+    }
+    const open = all.filter((r) => r.status !== 'done');
+    const overdue = open.filter((r) => this.isOverdue(r));
+    const dueToday = open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) === today);
+    const dueTomorrow = open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) === tomorrow);
+    const later = open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) > tomorrow);
+
+    if (tab === 'overdue') return overdue.length ? [{ id: 'overdue', label: 'Overdue', items: overdue }] : [];
+    if (tab === 'today') return dueToday.length ? [{ id: 'today', label: 'Today', items: dueToday }] : [];
+    if (tab === 'upcoming') {
+      const up = [...dueTomorrow, ...later];
+      return up.length ? [{ id: 'upcoming', label: 'Upcoming', items: up }] : [];
+    }
+    return [
+      { id: 'overdue', label: 'Overdue', items: overdue },
+      { id: 'today', label: 'Today', items: dueToday },
+      { id: 'tomorrow', label: 'Tomorrow', items: dueTomorrow },
+      { id: 'upcoming', label: 'Upcoming', items: later }
+    ].filter((g) => g.items.length > 0);
   });
 
   formatDT = formatDateTime;
@@ -261,28 +328,48 @@ export class RemindersComponent {
     });
   }
 
+  targetIso(r: Reminder): string {
+    return r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
+  }
+
+  shortTime(iso: string): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(d);
+  }
+
+  tabCount(tab: ReminderTab): number {
+    const all = this.store.reminders();
+    if (tab === 'completed') return all.filter((r) => r.status === 'done').length;
+    const open = all.filter((r) => r.status !== 'done');
+    if (tab === 'overdue') return open.filter((r) => this.isOverdue(r)).length;
+    if (tab === 'today') return open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) === toIsoDate()).length;
+    if (tab === 'upcoming') return open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) > toIsoDate()).length;
+    return open.length;
+  }
+
   isOverdue(r: Reminder): boolean {
     if (r.status === 'done') return false;
-    const target = r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
-    return new Date(target).getTime() < Date.now();
+    return new Date(this.targetIso(r)).getTime() < Date.now();
   }
 
   applyTimePreset(mode: '30m' | '1h' | 'tonight' | 'tomorrow'): void {
     const target = new Date();
-    if (mode === '30m') {
-      target.setMinutes(target.getMinutes() + 30, 0, 0);
-    } else if (mode === '1h') {
-      target.setHours(target.getHours() + 1, target.getMinutes(), 0, 0);
-    } else if (mode === 'tonight') {
+    if (mode === '30m') target.setMinutes(target.getMinutes() + 30, 0, 0);
+    else if (mode === '1h') target.setHours(target.getHours() + 1, target.getMinutes(), 0, 0);
+    else if (mode === 'tonight') {
       target.setHours(20, 0, 0, 0);
-      if (target.getTime() < Date.now()) {
-        target.setDate(target.getDate() + 1);
-      }
+      if (target.getTime() < Date.now()) target.setDate(target.getDate() + 1);
     } else {
       target.setDate(target.getDate() + 1);
       target.setHours(9, 0, 0, 0);
     }
     this.form.controls.remind_at.setValue(toLocalDateTimeInput(target.toISOString()));
+  }
+
+  async snoozePreset(r: Reminder): Promise<void> {
+    await this.store.snoozeReminder(r.id, this.defaultSnooze());
+    this.toast.info(this.defaultSnooze() === '1h' ? 'Snoozed +1 hour' : 'Snoozed to tomorrow 9 AM');
   }
 
   async askPermission(): Promise<void> {
@@ -301,11 +388,10 @@ export class RemindersComponent {
   openEdit(r: Reminder): void {
     this.editingId.set(r.id);
     this.submitted.set(false);
-    const effectiveIso = r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
     this.form.reset({
       title: r.title,
       note: r.note,
-      remind_at: toLocalDateTimeInput(effectiveIso),
+      remind_at: toLocalDateTimeInput(this.targetIso(r)),
       repeat_rule: r.repeat_rule,
       entity_type: r.entity_type
     });
@@ -313,10 +399,7 @@ export class RemindersComponent {
   }
 
   async deleteReminder(r: Reminder): Promise<void> {
-    const ok = await this.confirm.ask({
-      title: 'Delete reminder?',
-      message: `Delete reminder "${r.title}"?`
-    });
+    const ok = await this.confirm.ask({ title: 'Delete reminder?', message: `Delete reminder "${r.title}"?` });
     if (!ok) return;
     await this.store.deleteReminder(r.id);
     this.toast.info('Reminder deleted', r.title);
@@ -329,26 +412,10 @@ export class RemindersComponent {
     const remind_at = new Date(raw.remind_at).toISOString();
     const id = this.editingId();
     if (id) {
-      await this.store.updateReminder(id, {
-        title: raw.title.trim(),
-        note: raw.note.trim(),
-        remind_at,
-        repeat_rule: raw.repeat_rule,
-        entity_type: raw.entity_type,
-        status: 'pending',
-        snoozed_until: null
-      });
+      await this.store.updateReminder(id, { title: raw.title.trim(), note: raw.note.trim(), remind_at, repeat_rule: raw.repeat_rule, entity_type: raw.entity_type, status: 'pending', snoozed_until: null });
       this.toast.success('Reminder updated', raw.title.trim());
     } else {
-      await this.store.createReminder({
-        title: raw.title.trim(),
-        note: raw.note.trim(),
-        remind_at,
-        repeat_rule: raw.repeat_rule,
-        status: 'pending',
-        entity_type: raw.entity_type,
-        entity_id: null
-      });
+      await this.store.createReminder({ title: raw.title.trim(), note: raw.note.trim(), remind_at, repeat_rule: raw.repeat_rule, status: 'pending', entity_type: raw.entity_type, entity_id: null });
       this.toast.success('Reminder scheduled', raw.title.trim());
     }
     this.modalOpen.set(false);

@@ -136,7 +136,7 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
                 (click)="layout.toggleQuickCapture()"
               >
                 <app-icon name="plus" [size]="15" />
-                <span class="topbar__capture-text">Capture</span>
+                <span class="topbar__capture-text">New</span>
               </button>
             } @else {
               <button

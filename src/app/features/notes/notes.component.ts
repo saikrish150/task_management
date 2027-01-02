@@ -99,8 +99,15 @@ const SUGGESTED_TAGS = ['angular', 'java', 'spring', 'interview', 'system-design
     @if (modalOpen()) {
       <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
         <div class="sb-modal sb-modal--wide sb-modal--scroll" role="dialog" aria-modal="true" aria-label="Note editor" (click)="$event.stopPropagation()">
+          <span class="sb-modal__handle" aria-hidden="true"></span>
           <div class="sb-modal__header">
-            <h2>{{ editingId() ? 'Edit Note' : 'New Note' }}</h2>
+            <div class="sb-modal__head-left">
+              <span class="sb-modal__icon"><app-icon [name]="editorTab() === 'draw' ? 'pen-tool' : 'file-text'" [size]="18" /></span>
+              <div class="sb-modal__title-group">
+                <h2>{{ editingId() ? 'Edit Note' : 'New Note' }}</h2>
+                <span class="sb-modal__subtitle">Capture thoughts, code, or canvas sketches.</span>
+              </div>
+            </div>
             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
           </div>
 
@@ -194,9 +201,11 @@ const SUGGESTED_TAGS = ['angular', 'java', 'spring', 'interview', 'system-design
               }
             </div>
 
-            <div class="sb-modal__actions">
+            <div class="sb-modal__actions sb-modal__actions--stack">
+              <button type="submit" class="sb-btn sb-btn--primary sb-btn--cta-full">
+                <app-icon name="check" [size]="16" /><span>Save Note</span>
+              </button>
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
-              <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Note</button>
             </div>
           </form>
         </div>

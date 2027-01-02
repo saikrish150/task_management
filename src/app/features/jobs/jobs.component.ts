@@ -95,12 +95,20 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
 
     @if (modalOpen()) {
       <div class="sb-modal-backdrop" (click)="modalOpen.set(false)">
-        <div class="sb-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="sb-modal sb-modal--scroll" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+          <span class="sb-modal__handle" aria-hidden="true"></span>
           <div class="sb-modal__header">
-            <h2>{{ editingId() ? 'Edit Application' : 'New Application' }}</h2>
+            <div class="sb-modal__head-left">
+              <span class="sb-modal__icon"><app-icon name="briefcase" [size]="18" /></span>
+              <div class="sb-modal__title-group">
+                <h2>{{ editingId() ? 'Edit Application' : 'New Application' }}</h2>
+                <span class="sb-modal__subtitle">Track role, stage, and follow-up reminder.</span>
+              </div>
+            </div>
             <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" (click)="modalOpen.set(false)"><app-icon name="x" [size]="18" /></button>
           </div>
-          <form [formGroup]="form" (ngSubmit)="save()" class="sb-form-grid" novalidate>
+          <form [formGroup]="form" (ngSubmit)="save()" class="sb-modal__scroll-form" novalidate>
+            <div class="sb-modal__scroll-body sb-form-grid">
             <div class="sb-field">
               <label for="job-company" class="sb-label">Company</label>
               <input id="job-company" type="text" formControlName="company" class="sb-input" />
@@ -160,9 +168,12 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
               <label for="job-notes" class="sb-label">Notes</label>
               <textarea id="job-notes" rows="2" formControlName="notes" class="sb-textarea"></textarea>
             </div>
-            <div class="sb-modal__actions sb-form-grid__full">
+            </div>
+            <div class="sb-modal__actions sb-modal__actions--stack">
+              <button type="submit" class="sb-btn sb-btn--primary sb-btn--cta-full">
+                <app-icon [name]="editingId() ? 'check' : 'plus'" [size]="16" /><span>Save Application</span>
+              </button>
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
-              <button type="submit" class="sb-btn sb-btn--primary sb-btn--sm">Save Application</button>
             </div>
           </form>
         </div>

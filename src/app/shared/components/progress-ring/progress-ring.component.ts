@@ -74,7 +74,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
       }
 
       .ring-track {
-        stroke: var(--bg-elevated);
+        stroke: var(--ring-track, rgba(247, 243, 233, 0.09));
       }
 
       .ring-fill {
