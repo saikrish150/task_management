@@ -505,7 +505,8 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                 </div>
               </div>
 
-              <!-- Reminder Card right below Due Date/Time (immediately visible above the fold) -->
+              <!-- Reminder Card only shown when Due Date & Time (or an existing linked reminder) is set -->
+              @if ((form.controls.due_date.value && form.controls.due_time.value) || editingReminderId()) {
               <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="reminderEnabled()">
                 <button type="button" class="sb-toggle-card__head" (click)="toggleReminderSection()">
                   <app-icon name="bell" [size]="16" class="sb-toggle-card__icon" />
@@ -547,6 +548,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                   </div>
                 }
               </div>
+              }
 
               <!-- Subtasks Card (Expanded by default & immediately visible on Web & mobile) -->
               <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="subtasksOpen()">
@@ -1181,6 +1183,12 @@ export class TasksComponent {
   }
 
   private syncReminderToDueIfAuto(): void {
+    const hasDue = Boolean(this.form.controls.due_date.value && this.form.controls.due_time.value);
+    if (!hasDue && !this.editingReminderId()) {
+      this.reminderEnabled.set(false);
+      this.reminderAt.set('');
+      return;
+    }
     if (this.reminderEnabled() && this.reminderUsesDue() && this.form.controls.due_date.value) {
       this.setReminderPreset('due');
     }
