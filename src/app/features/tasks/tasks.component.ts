@@ -505,14 +505,13 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                 </div>
               </div>
 
-              <!-- Reminder Card only shown when Due Date & Time (or an existing linked reminder) is set -->
-              @if ((form.controls.due_date.value && form.controls.due_time.value) || editingReminderId()) {
-              <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="reminderEnabled()">
-                <button type="button" class="sb-toggle-card__head" (click)="toggleReminderSection()">
+              <!-- Reminder Card always visible; disabled until Due Date & Time (or an existing linked reminder) is set -->
+              <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="reminderEnabled()" [style.opacity]="(form.controls.due_date.value && form.controls.due_time.value) || editingReminderId() ? 1 : 0.55">
+                <button type="button" class="sb-toggle-card__head" [disabled]="!(form.controls.due_date.value && form.controls.due_time.value) && !editingReminderId()" (click)="toggleReminderSection()">
                   <app-icon name="bell" [size]="16" class="sb-toggle-card__icon" />
                   <div class="sb-toggle-card__title" style="display:flex;flex-direction:column;">
                     <span>Reminder</span>
-                    <small style="font-weight:400;color:var(--text-muted);font-size:0.7rem">{{ reminderHint() }}</small>
+                    <small style="font-weight:400;color:var(--text-muted);font-size:0.7rem">{{ (form.controls.due_date.value && form.controls.due_time.value) || editingReminderId() ? reminderHint() : 'Select due date & time to enable reminder' }}</small>
                   </div>
                   <span class="sb-switch" [class.sb-switch--on]="reminderEnabled()" aria-hidden="true"></span>
                 </button>
@@ -548,7 +547,6 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                   </div>
                 }
               </div>
-              }
 
               <!-- Subtasks Card (Expanded by default & immediately visible on Web & mobile) -->
               <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="subtasksOpen()">
