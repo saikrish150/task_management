@@ -119,7 +119,7 @@ import { AppIconComponent } from '../../components/icon/icon.component';
       .mobile-nav--native .mobile-nav__item--active::before { content: ''; position: absolute; top: 0; width: 24px; height: 2px; border-radius: 2px; background: var(--gold-metallic); }
       .mobile-nav__center { display: flex; align-items: center; justify-content: center; height: 100%; }
       .mobile-nav__fab { width: 44px; height: 44px; border-radius: 999px; background: var(--gold-champagne); color: #0a0a0a; border: 1px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; }
-      .mobile-nav__fab--outline { width: 52px; height: 52px; margin-top: -16px; background: var(--bg-card); color: var(--accent-text); border: 1.5px solid var(--gold-champagne); box-shadow: 0 0 0 5px var(--bg-canvas); }
+      .mobile-nav__fab--outline { width: 52px; height: 52px; margin-top: -16px; background: var(--bg-canvas); color: var(--accent-text); border: 1.5px solid var(--gold-champagne); box-shadow: 0 0 0 5px var(--bg-canvas); }
       .mobile-nav__fab:active { transform: scale(0.94); }
       .mobile-sheet-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-modal); background: var(--backdrop); display: flex; align-items: flex-end; }
       .mobile-sheet { width: 100%; max-height: 82vh; overflow-y: auto; background: var(--bg-glass); backdrop-filter: blur(18px); border: 1px solid var(--border-default); border-bottom: none; border-radius: 22px 22px 0 0; padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }

@@ -67,110 +67,7 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
         <app-skeleton-loader variant="stats" [count]="3" />
         <app-skeleton-loader variant="list" [count]="4" />
       } @else {
-        <!-- 1. DAILY HABITS -->
-        <section>
-          <div class="m-sec-head">
-            <h2>Daily Habits</h2>
-            <button type="button" class="m-sec-link" (click)="layout.openCapture('habit')">+ Habit</button>
-          </div>
-          <div class="m-card habits-hero">
-            @if (activeHabits().length === 0) {
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <span class="sb-muted">No habits yet. Build a daily streak!</span>
-                <button type="button" class="m-pill-btn" (click)="layout.openCapture('habit')">Add Habit</button>
-              </div>
-            } @else {
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:0.74rem;color:var(--text-muted);">
-                <span class="tabular-nums">{{ doneHabitsToday() }} of {{ activeHabits().length }} done today</span>
-                <span class="tabular-nums" style="color:var(--accent-text);display:inline-flex;align-items:center;">
-                  <app-icon name="flame" [size]="12" class="sb-streak-flame" style="margin-right:3px" />{{ bestStreak() }}d best
-                </span>
-              </div>
-              <div class="sb-progress" style="margin-bottom: 10px">
-                <div class="sb-progress__fill" [style.width.%]="store.todayHabitCompletionPct()"></div>
-              </div>
-              @for (h of activeHabits().slice(0, 5); track h.id) {
-                @let done = isHabitDone(h.id, todayIso);
-                @let pref = habitPrefs.get(h.id);
-                <div class="habits-hero__row">
-                  <button
-                    type="button"
-                    class="sb-check"
-                    [class.sb-check--done]="done"
-                    [attr.aria-label]="'Toggle ' + h.title + ' today'"
-                    (click)="store.toggleHabitLog(h.id, todayIso)"
-                  >
-                    @if (done) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                  </button>
-                  <div class="habits-hero__main">
-                    <strong [class.sb-done-text]="done">{{ h.title }}</strong>
-                    <span class="habits-hero__meta tabular-nums">
-                      <app-icon [name]="pref.icon" [size]="11" [style.color]="pref.color" />
-                      {{ store.getHabitStreak(h.id) }}d streak
-                    </span>
-                  </div>
-                  <div class="mini-7">
-                    @for (d of last7; track d) {
-                      <span
-                        class="mini-7__dot"
-                        [class.mini-7__dot--done]="isHabitDone(h.id, d)"
-                        [class.mini-7__dot--today]="d === todayIso"
-                      ></span>
-                    }
-                  </div>
-                </div>
-              }
-            }
-          </div>
-        </section>
-
-        <!-- 2. GOALS (Donut Chart + Image 8 Stacked Cards with progress rings) -->
-        <section>
-          <div class="m-sec-head">
-            <h2>Goals</h2>
-            <a routerLink="/goals" class="m-sec-link">All Goals <app-icon name="chevron-right" [size]="14" /></a>
-          </div>
-          <div class="m-card" style="margin-bottom: 10px">
-            <div class="home-donut-wrap">
-              <app-progress-ring
-                [percent]="overallGoalPct()"
-                [overduePercent]="overdueTaskRatio()"
-                [size]="102"
-                [strokeWidth]="9"
-                subLabel="goals"
-              />
-              <ul class="donut-legend">
-                <li><span class="dot dot--gold"></span><span>Goals avg</span><strong class="tabular-nums">{{ overallGoalPct() }}%</strong></li>
-                <li><span class="dot dot--champagne"></span><span>Habits</span><strong class="tabular-nums">{{ store.todayHabitCompletionPct() }}%</strong></li>
-                <li><span class="dot dot--red"></span><span>Overdue</span><strong class="tabular-nums">{{ overdueTasks().length }}</strong></li>
-              </ul>
-            </div>
-          </div>
-
-          @for (g of activeGoals().slice(0, 3); track g.id) {
-            @let gp = store.getGoalProgress(g.id);
-            <a [routerLink]="['/goals', g.id]" class="sb-goal-card-pro" style="margin-bottom: 8px; padding: 13px 14px">
-              <div class="sb-goal-card-pro__top" style="margin-bottom: 8px">
-                <div class="sb-goal-card-pro__info">
-                  <span class="sb-goal-card-pro__kicker">
-                    <i [style.background]="areaColor(g.area_id)"></i>
-                    {{ areaName(g.area_id) || 'Goal' }}
-                  </span>
-                  <strong class="sb-goal-card-pro__title" style="font-size:0.94rem">{{ g.title }}</strong>
-                  <span class="sb-goal-card-pro__sub tabular-nums">
-                    {{ gp.subGoalCount }} {{ gp.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }}{{ g.due_date ? ' · Due ' + formatShort(g.due_date) : '' }}
-                  </span>
-                </div>
-                <app-progress-ring [percent]="gp.pct" [size]="48" [strokeWidth]="4.5" />
-              </div>
-              <div class="sb-progress">
-                <div class="sb-progress__fill" [style.width.%]="gp.pct"></div>
-              </div>
-            </a>
-          }
-        </section>
-
-        <!-- 3. TASKS: TODAY / UPCOMING / OVERDUE (Image 8 style) -->
+        <!-- 1. TASKS: TODAY / UPCOMING / OVERDUE -->
         <section>
           <div class="m-sec-head">
             <h2>Tasks</h2>
@@ -235,6 +132,109 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
                       [class.m-row__dot--gold]="!overdue && t.priority === 'medium'"
                       [class.m-row__dot--muted]="!overdue && t.priority === 'low'"
                     ></span>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        </section>
+
+        <!-- 2. GOALS (Donut Chart + Image 8 Stacked Cards with progress rings) -->
+        <section>
+          <div class="m-sec-head">
+            <h2>Goals</h2>
+            <a routerLink="/goals" class="m-sec-link">All Goals <app-icon name="chevron-right" [size]="14" /></a>
+          </div>
+          <div class="m-card" style="margin-bottom: 10px">
+            <div class="home-donut-wrap">
+              <app-progress-ring
+                [percent]="overallGoalPct()"
+                [overduePercent]="overdueTaskRatio()"
+                [size]="102"
+                [strokeWidth]="9"
+                subLabel="goals"
+              />
+              <ul class="donut-legend">
+                <li><span class="dot dot--gold"></span><span>Goals avg</span><strong class="tabular-nums">{{ overallGoalPct() }}%</strong></li>
+                <li><span class="dot dot--champagne"></span><span>Habits</span><strong class="tabular-nums">{{ store.todayHabitCompletionPct() }}%</strong></li>
+                <li><span class="dot dot--red"></span><span>Overdue</span><strong class="tabular-nums">{{ overdueTasks().length }}</strong></li>
+              </ul>
+            </div>
+          </div>
+
+          @for (g of activeGoals().slice(0, 3); track g.id) {
+            @let gp = store.getGoalProgress(g.id);
+            <a [routerLink]="['/goals', g.id]" class="sb-goal-card-pro" style="margin-bottom: 8px; padding: 13px 14px">
+              <div class="sb-goal-card-pro__top" style="margin-bottom: 8px">
+                <div class="sb-goal-card-pro__info">
+                  <span class="sb-goal-card-pro__kicker">
+                    <i [style.background]="areaColor(g.area_id)"></i>
+                    {{ areaName(g.area_id) || 'Goal' }}
+                  </span>
+                  <strong class="sb-goal-card-pro__title" style="font-size:0.94rem">{{ g.title }}</strong>
+                  <span class="sb-goal-card-pro__sub tabular-nums">
+                    {{ gp.subGoalCount }} {{ gp.subGoalCount === 1 ? 'sub-goal' : 'sub-goals' }}{{ g.due_date ? ' · Due ' + formatShort(g.due_date) : '' }}
+                  </span>
+                </div>
+                <app-progress-ring [percent]="gp.pct" [size]="48" [strokeWidth]="4.5" />
+              </div>
+              <div class="sb-progress">
+                <div class="sb-progress__fill" [style.width.%]="gp.pct"></div>
+              </div>
+            </a>
+          }
+        </section>
+
+        <!-- 3. DAILY HABITS -->
+        <section>
+          <div class="m-sec-head">
+            <h2>Daily Habits</h2>
+            <button type="button" class="m-sec-link" (click)="layout.openCapture('habit')">+ Habit</button>
+          </div>
+          <div class="m-card habits-hero">
+            @if (activeHabits().length === 0) {
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span class="sb-muted">No habits yet. Build a daily streak!</span>
+                <button type="button" class="m-pill-btn" (click)="layout.openCapture('habit')">Add Habit</button>
+              </div>
+            } @else {
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:0.74rem;color:var(--text-muted);">
+                <span class="tabular-nums">{{ doneHabitsToday() }} of {{ activeHabits().length }} done today</span>
+                <span class="tabular-nums" style="color:var(--accent-text);display:inline-flex;align-items:center;">
+                  <app-icon name="flame" [size]="12" class="sb-streak-flame" style="margin-right:3px" />{{ bestStreak() }}d best
+                </span>
+              </div>
+              <div class="sb-progress" style="margin-bottom: 10px">
+                <div class="sb-progress__fill" [style.width.%]="store.todayHabitCompletionPct()"></div>
+              </div>
+              @for (h of activeHabits().slice(0, 5); track h.id) {
+                @let done = isHabitDone(h.id, todayIso);
+                @let pref = habitPrefs.get(h.id);
+                <div class="habits-hero__row">
+                  <button
+                    type="button"
+                    class="sb-check"
+                    [class.sb-check--done]="done"
+                    [attr.aria-label]="'Toggle ' + h.title + ' today'"
+                    (click)="store.toggleHabitLog(h.id, todayIso)"
+                  >
+                    @if (done) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
+                  </button>
+                  <div class="habits-hero__main">
+                    <strong [class.sb-done-text]="done">{{ h.title }}</strong>
+                    <span class="habits-hero__meta tabular-nums">
+                      <app-icon [name]="pref.icon" [size]="11" [style.color]="pref.color" />
+                      {{ store.getHabitStreak(h.id) }}d streak
+                    </span>
+                  </div>
+                  <div class="mini-7">
+                    @for (d of last7; track d) {
+                      <span
+                        class="mini-7__dot"
+                        [class.mini-7__dot--done]="isHabitDone(h.id, d)"
+                        [class.mini-7__dot--today]="d === todayIso"
+                      ></span>
+                    }
                   </div>
                 </div>
               }

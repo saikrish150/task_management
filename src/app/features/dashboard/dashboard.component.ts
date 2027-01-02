@@ -87,79 +87,84 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
       } @else {
         <!-- Image 9 Asymmetric 2-Column Command Center -->
         <div class="sb-dash-2col">
-          <!-- LEFT MAIN COLUMN: Daily Habits → Goals → Tasks → Weekly Progress -->
+          <!-- LEFT MAIN COLUMN: Tasks → Goals → Daily Habits → Weekly Progress -->
           <div class="sb-dash-col">
-            <!-- 1. DAILY HABITS (replaces Daily Focus) -->
+            <!-- 1. TASKS: TODAY / UPCOMING / OVERDUE -->
             <section class="sb-card sb-card--padded">
               <div class="sb-section-head">
                 <div>
-                  <h2>Daily Habits</h2>
-                  <p class="tabular-nums">{{ doneHabitsToday() }} of {{ activeHabits().length }} done today · {{ bestStreak() }}d best streak</p>
+                  <h2>Tasks</h2>
+                  <p>Check off today's work, peek ahead, and clear overdue items.</p>
                 </div>
                 <div class="sb-row-actions">
-                  <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="layout.openCapture('habit')">
+                  <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="layout.openCapture('task')">
                     <app-icon name="plus" [size]="14" />
-                    <span>Add Habit</span>
+                    <span>Add Task</span>
                   </button>
-                  <a routerLink="/habits" class="sb-section-link">All <app-icon name="arrow-right" [size]="14" /></a>
+                  <a routerLink="/tasks" class="sb-section-link">All <app-icon name="arrow-right" [size]="14" /></a>
                 </div>
               </div>
 
-              <div class="sb-progress" style="margin-bottom: 14px">
-                <div class="sb-progress__fill" [style.width.%]="store.todayHabitCompletionPct()"></div>
+              <div class="home-task-tabs" role="tablist" aria-label="Task timeline filter">
+                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'today'" (click)="taskTab.set('today')">
+                  Today <span class="tabular-nums">{{ todayTasksList().length }}</span>
+                </button>
+                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'upcoming'" (click)="taskTab.set('upcoming')">
+                  Upcoming <span class="tabular-nums">{{ upcomingTasksList().length }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="home-task-tab"
+                  [class.home-task-tab--danger]="overdueTasks().length > 0"
+                  [class.home-task-tab--active]="taskTab() === 'overdue'"
+                  (click)="taskTab.set('overdue')"
+                >
+                  Overdue <span class="tabular-nums">{{ overdueTasks().length }}</span>
+                </button>
               </div>
 
-              @if (activeHabits().length === 0) {
-                <p class="sb-muted">No habits yet. Build momentum with a daily habit check-in.</p>
-                <button type="button" class="sb-dash-add-btn" (click)="layout.openCapture('habit')">
-                  <app-icon name="plus" [size]="14" />
-                  <span>Add your first habit</span>
-                </button>
+              @if (activeTabTasks().length === 0) {
+                <p class="sb-muted">
+                  {{ taskTab() === 'overdue' ? 'No overdue tasks — nicely caught up!' : taskTab() === 'upcoming' ? 'No upcoming tasks scheduled yet.' : 'Clear schedule for today.' }}
+                </p>
               } @else {
-                <div>
-                  @for (h of activeHabits().slice(0, 6); track h.id) {
-                    @let done = isHabitDone(h.id, todayIso);
-                    @let pref = habitPrefs.get(h.id);
-                    <div class="habits-hero__row">
-                      <span class="m-icon-tile" style="width: 34px; height: 34px; border-radius: 10px" [style.color]="pref.color">
-                        <app-icon [name]="pref.icon" [size]="16" />
-                      </span>
-                      <div class="habits-hero__main">
-                        <strong [class.sb-done-text]="done">{{ h.title }}</strong>
-                        <span class="habits-hero__meta tabular-nums">
-                          <app-icon name="flame" [size]="12" class="sb-streak-flame" />
-                          {{ store.getHabitStreak(h.id) }}d streak · {{ store.getHabitCompletionRate(h.id, 7) }}% (7d)
-                        </span>
-                      </div>
-                      <div class="mini-7" style="margin-right: 10px" aria-label="Last 7 days">
-                        @for (d of last7; track d) {
-                          <span
-                            class="mini-7__dot"
-                            [class.mini-7__dot--done]="isHabitDone(h.id, d)"
-                            [class.mini-7__dot--today]="d === todayIso"
-                          ></span>
-                        }
-                      </div>
-                      <button
-                        type="button"
-                        class="sb-checkin-btn"
-                        [class.sb-checkin-btn--done]="done"
-                        (click)="store.toggleHabitLog(h.id, todayIso)"
-                      >
-                        @if (done) {
-                          <app-icon name="check" [size]="12" [strokeWidth]="2.8" />
-                          <span>Done</span>
-                        } @else {
-                          <span>Check in</span>
-                        }
+                <div class="dash-list">
+                  @for (t of activeTabTasks().slice(0, 8); track t.id) {
+                    @let bc = store.getTaskBreadcrumb(t);
+                    @let overdue = isOverdue(t.due_date, t.status);
+                    <div class="dash-row" [class.sb-row-overdue]="overdue">
+                      <button type="button" class="sb-check" [class.sb-check--overdue]="overdue" [class.sb-check--done]="t.status === 'done'" (click)="store.toggleTaskDone(t.id)" aria-label="Toggle task">
+                        @if (t.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
                       </button>
+                      <div class="dash-row__main">
+                        <strong [class.sb-done-text]="t.status === 'done'">{{ t.title }}</strong>
+                        @if (bc.goalTitle) {
+                          <span class="sb-breadcrumb">{{ bc.goalTitle }} → {{ bc.subGoalTitle }}</span>
+                        }
+                      </div>
+                      <span
+                        class="sb-badge"
+                        [class.sb-badge--danger]="t.priority === 'high'"
+                        [class.sb-badge--accent]="t.priority === 'medium'"
+                        [class.sb-badge--neutral]="t.priority === 'low'"
+                      >
+                        {{ t.priority }}
+                      </span>
+                      @if (checklistCount(t.id); as sc) {
+                        <span class="home-mini-badge tabular-nums"><app-icon name="check-square" [size]="12" />{{ sc }}</span>
+                      }
+                      @if (hasTaskReminder(t.id)) {
+                        <span class="home-mini-badge"><app-icon name="bell" [size]="12" /></span>
+                      }
+                      @if (taskNoteCount(t.id); as nc) {
+                        <span class="home-mini-badge tabular-nums"><app-icon name="file-text" [size]="12" />{{ nc }}</span>
+                      }
+                      <span class="dash-row__time" [class.sb-overdue]="overdue">
+                        {{ taskDateLabel(t.due_date, t.due_time) }}
+                      </span>
                     </div>
                   }
                 </div>
-                <button type="button" class="sb-dash-add-btn" (click)="layout.openCapture('habit')">
-                  <app-icon name="plus" [size]="14" />
-                  <span>Add habit</span>
-                </button>
               }
             </section>
 
@@ -239,82 +244,77 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
               }
             </section>
 
-            <!-- 3. TASKS: TODAY / UPCOMING / OVERDUE -->
+            <!-- 3. DAILY HABITS -->
             <section class="sb-card sb-card--padded">
               <div class="sb-section-head">
                 <div>
-                  <h2>Tasks</h2>
-                  <p>Check off today's work, peek ahead, and clear overdue items.</p>
+                  <h2>Daily Habits</h2>
+                  <p class="tabular-nums">{{ doneHabitsToday() }} of {{ activeHabits().length }} done today · {{ bestStreak() }}d best streak</p>
                 </div>
                 <div class="sb-row-actions">
-                  <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="layout.openCapture('task')">
+                  <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="layout.openCapture('habit')">
                     <app-icon name="plus" [size]="14" />
-                    <span>Add Task</span>
+                    <span>Add Habit</span>
                   </button>
-                  <a routerLink="/tasks" class="sb-section-link">All <app-icon name="arrow-right" [size]="14" /></a>
+                  <a routerLink="/habits" class="sb-section-link">All <app-icon name="arrow-right" [size]="14" /></a>
                 </div>
               </div>
 
-              <div class="home-task-tabs" role="tablist" aria-label="Task timeline filter">
-                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'today'" (click)="taskTab.set('today')">
-                  Today <span class="tabular-nums">{{ todayTasksList().length }}</span>
-                </button>
-                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'upcoming'" (click)="taskTab.set('upcoming')">
-                  Upcoming <span class="tabular-nums">{{ upcomingTasksList().length }}</span>
-                </button>
-                <button
-                  type="button"
-                  class="home-task-tab"
-                  [class.home-task-tab--danger]="overdueTasks().length > 0"
-                  [class.home-task-tab--active]="taskTab() === 'overdue'"
-                  (click)="taskTab.set('overdue')"
-                >
-                  Overdue <span class="tabular-nums">{{ overdueTasks().length }}</span>
-                </button>
+              <div class="sb-progress" style="margin-bottom: 14px">
+                <div class="sb-progress__fill" [style.width.%]="store.todayHabitCompletionPct()"></div>
               </div>
 
-              @if (activeTabTasks().length === 0) {
-                <p class="sb-muted">
-                  {{ taskTab() === 'overdue' ? 'No overdue tasks — nicely caught up!' : taskTab() === 'upcoming' ? 'No upcoming tasks scheduled yet.' : 'Clear schedule for today.' }}
-                </p>
+              @if (activeHabits().length === 0) {
+                <p class="sb-muted">No habits yet. Build momentum with a daily habit check-in.</p>
+                <button type="button" class="sb-dash-add-btn" (click)="layout.openCapture('habit')">
+                  <app-icon name="plus" [size]="14" />
+                  <span>Add your first habit</span>
+                </button>
               } @else {
-                <div class="dash-list">
-                  @for (t of activeTabTasks().slice(0, 8); track t.id) {
-                    @let bc = store.getTaskBreadcrumb(t);
-                    @let overdue = isOverdue(t.due_date, t.status);
-                    <div class="dash-row" [class.sb-row-overdue]="overdue">
-                      <button type="button" class="sb-check" [class.sb-check--overdue]="overdue" [class.sb-check--done]="t.status === 'done'" (click)="store.toggleTaskDone(t.id)" aria-label="Toggle task">
-                        @if (t.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                      </button>
-                      <div class="dash-row__main">
-                        <strong [class.sb-done-text]="t.status === 'done'">{{ t.title }}</strong>
-                        @if (bc.goalTitle) {
-                          <span class="sb-breadcrumb">{{ bc.goalTitle }} → {{ bc.subGoalTitle }}</span>
+                <div>
+                  @for (h of activeHabits().slice(0, 6); track h.id) {
+                    @let done = isHabitDone(h.id, todayIso);
+                    @let pref = habitPrefs.get(h.id);
+                    <div class="habits-hero__row">
+                      <span class="m-icon-tile" style="width: 34px; height: 34px; border-radius: 10px" [style.color]="pref.color">
+                        <app-icon [name]="pref.icon" [size]="16" />
+                      </span>
+                      <div class="habits-hero__main">
+                        <strong [class.sb-done-text]="done">{{ h.title }}</strong>
+                        <span class="habits-hero__meta tabular-nums">
+                          <app-icon name="flame" [size]="12" class="sb-streak-flame" />
+                          {{ store.getHabitStreak(h.id) }}d streak · {{ store.getHabitCompletionRate(h.id, 7) }}% (7d)
+                        </span>
+                      </div>
+                      <div class="mini-7" style="margin-right: 10px" aria-label="Last 7 days">
+                        @for (d of last7; track d) {
+                          <span
+                            class="mini-7__dot"
+                            [class.mini-7__dot--done]="isHabitDone(h.id, d)"
+                            [class.mini-7__dot--today]="d === todayIso"
+                          ></span>
                         }
                       </div>
-                      <span
-                        class="sb-badge"
-                        [class.sb-badge--danger]="t.priority === 'high'"
-                        [class.sb-badge--accent]="t.priority === 'medium'"
-                        [class.sb-badge--neutral]="t.priority === 'low'"
+                      <button
+                        type="button"
+                        class="sb-checkin-btn"
+                        [class.sb-checkin-btn--done]="done"
+                        (click)="store.toggleHabitLog(h.id, todayIso)"
                       >
-                        {{ t.priority }}
-                      </span>
-                      @if (checklistCount(t.id); as sc) {
-                        <span class="home-mini-badge tabular-nums"><app-icon name="check-square" [size]="12" />{{ sc }}</span>
-                      }
-                      @if (hasTaskReminder(t.id)) {
-                        <span class="home-mini-badge"><app-icon name="bell" [size]="12" /></span>
-                      }
-                      @if (taskNoteCount(t.id); as nc) {
-                        <span class="home-mini-badge tabular-nums"><app-icon name="file-text" [size]="12" />{{ nc }}</span>
-                      }
-                      <span class="dash-row__time" [class.sb-overdue]="overdue">
-                        {{ taskDateLabel(t.due_date, t.due_time) }}
-                      </span>
+                        @if (done) {
+                          <app-icon name="check" [size]="12" [strokeWidth]="2.8" />
+                          <span>Done</span>
+                        } @else {
+                          <span>Check in</span>
+                        }
+                      </button>
                     </div>
                   }
                 </div>
+                <button type="button" class="sb-dash-add-btn" (click)="layout.openCapture('habit')">
+                  <app-icon name="plus" [size]="14" />
+                  <span>Add habit</span>
+                </button>
               }
             </section>
 

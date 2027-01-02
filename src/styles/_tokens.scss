@@ -85,10 +85,10 @@
 
   --bg-canvas: #070706;
   --bg-surface: #0b0b09;
-  --bg-card: #12110f;
-  --bg-elevated: #191815;
-  --bg-subtle: #0e0d0b;
-  --bg-hover: #191815;
+  --bg-card: transparent;
+  --bg-elevated: rgba(255, 255, 255, 0.045);
+  --bg-subtle: transparent;
+  --bg-hover: rgba(214, 184, 122, 0.06);
   --bg-active: rgba(214, 184, 122, 0.12);
   --bg-glass: rgba(15, 14, 12, 0.96);
 
@@ -123,12 +123,12 @@
 
   --bg-canvas: #faf6ec;
   --bg-surface: #f5efe0;
-  --bg-card: #ffffff;
-  --bg-elevated: #fcfaf4;
-  --bg-subtle: #f3ede0;
+  --bg-card: transparent;
+  --bg-elevated: rgba(17, 17, 17, 0.04);
+  --bg-subtle: transparent;
   --bg-hover: rgba(184, 134, 11, 0.08);
   --bg-active: rgba(212, 175, 55, 0.16);
-  --bg-glass: rgba(255, 255, 255, 0.92);
+  --bg-glass: rgba(255, 255, 255, 0.94);
 
   --border-subtle: rgba(184, 134, 11, 0.18);
   --border-default: rgba(184, 134, 11, 0.30);
