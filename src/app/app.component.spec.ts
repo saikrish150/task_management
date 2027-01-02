@@ -20,6 +20,7 @@ import { TasksComponent } from './features/tasks/tasks.component';
 import { cloneDrawingDoc } from './features/notes/drawing-canvas.component';
 import { ConfirmDialogService } from './core/services/confirm-dialog.service';
 import { HabitPrefsService } from './core/services/habit-prefs.service';
+import { NAV_SECTIONS } from './core/models/navigation.model';
 import { getStartOfWeek } from './core/utils/date.util';
 import { routes } from './app.routes';
 
@@ -320,6 +321,29 @@ describe('Second Brain — Full Functional Test Suite', () => {
     expect(dashWeb.nativeElement.textContent).toContain('Completion');
     expect(dashWeb.nativeElement.textContent).toContain('Weekly Progress');
     expect(dashWeb.nativeElement.textContent).not.toContain('Daily Focus');
+    expect(NAV_SECTIONS.some((s) => s.title === 'Career & System')).toBeFalse();
+  });
+
+  it('Home defaults to grouped Tasks view ordered Overdue -> Today -> Upcoming / Inbox', async () => {
+    const layout = TestBed.inject(LayoutService);
+    const { store } = enableIsolatedStoreMode();
+    store.loaded.set(true);
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Late task', description: '', status: 'planned', priority: 'high', due_date: addDays(toIsoDate(), -2), due_time: null });
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Today task', description: '', status: 'planned', priority: 'medium', due_date: toIsoDate(), due_time: null });
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Inbox task', description: '', status: 'inbox', priority: 'low', due_date: null, due_time: null });
+
+    layout.isNativeApp.set(false);
+    const webFix = TestBed.createComponent(DashboardComponent);
+    webFix.detectChanges();
+    expect(webFix.componentInstance.taskTab()).toBe('all');
+    expect(webFix.componentInstance.taskSections().map((s) => s.label)).toEqual(['Overdue', 'Today', 'Upcoming / Inbox']);
+
+    layout.isNativeApp.set(true);
+    const appFix = TestBed.createComponent(DashboardComponent);
+    appFix.detectChanges();
+    const text = appFix.nativeElement.textContent as string;
+    expect(text.indexOf('Late task')).toBeLessThan(text.indexOf('Today task'));
+    expect(text.indexOf('Today task')).toBeLessThan(text.indexOf('Inbox task'));
   });
 
   it('HabitPrefsService persists visual metadata and GoalsComponent creates optional first sub-goal', async () => {

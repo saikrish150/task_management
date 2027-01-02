@@ -35,7 +35,7 @@ interface WeekBar {
   isToday: boolean;
 }
 
-type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
+type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
 
 @Component({
   selector: 'app-dashboard',
@@ -106,11 +106,8 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
               </div>
 
               <div class="home-task-tabs" role="tablist" aria-label="Task timeline filter">
-                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'today'" (click)="taskTab.set('today')">
-                  Today <span class="tabular-nums">{{ todayTasksList().length }}</span>
-                </button>
-                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'upcoming'" (click)="taskTab.set('upcoming')">
-                  Upcoming <span class="tabular-nums">{{ upcomingTasksList().length }}</span>
+                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'all'" (click)="taskTab.set('all')">
+                  All <span class="tabular-nums">{{ openTasksTotal() }}</span>
                 </button>
                 <button
                   type="button"
@@ -121,50 +118,64 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
                 >
                   Overdue <span class="tabular-nums">{{ overdueTasks().length }}</span>
                 </button>
+                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'today'" (click)="taskTab.set('today')">
+                  Today <span class="tabular-nums">{{ todayTasksList().length }}</span>
+                </button>
+                <button type="button" class="home-task-tab" [class.home-task-tab--active]="taskTab() === 'upcoming'" (click)="taskTab.set('upcoming')">
+                  Upcoming / Inbox <span class="tabular-nums">{{ upcomingAndInboxTasks().length }}</span>
+                </button>
               </div>
 
-              @if (activeTabTasks().length === 0) {
+              @if (taskSections().length === 0) {
                 <p class="sb-muted">
-                  {{ taskTab() === 'overdue' ? 'No overdue tasks — nicely caught up!' : taskTab() === 'upcoming' ? 'No upcoming tasks scheduled yet.' : 'Clear schedule for today.' }}
+                  {{ taskTab() === 'overdue' ? 'No overdue tasks — nicely caught up!' : taskTab() === 'upcoming' ? 'No upcoming or inbox tasks.' : taskTab() === 'today' ? 'Clear schedule for today.' : 'No open tasks right now. Tap "Add Task" to capture one.' }}
                 </p>
               } @else {
-                <div class="dash-list">
-                  @for (t of activeTabTasks().slice(0, 8); track t.id) {
-                    @let bc = store.getTaskBreadcrumb(t);
-                    @let overdue = isOverdue(t.due_date, t.status);
-                    <div class="dash-row" [class.sb-row-overdue]="overdue">
-                      <button type="button" class="sb-check" [class.sb-check--overdue]="overdue" [class.sb-check--done]="t.status === 'done'" (click)="store.toggleTaskDone(t.id)" aria-label="Toggle task">
-                        @if (t.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                      </button>
-                      <div class="dash-row__main">
-                        <strong [class.sb-done-text]="t.status === 'done'">{{ t.title }}</strong>
-                        @if (bc.goalTitle) {
-                          <span class="sb-breadcrumb">{{ bc.goalTitle }} → {{ bc.subGoalTitle }}</span>
-                        }
-                      </div>
-                      <span
-                        class="sb-badge"
-                        [class.sb-badge--danger]="t.priority === 'high'"
-                        [class.sb-badge--accent]="t.priority === 'medium'"
-                        [class.sb-badge--neutral]="t.priority === 'low'"
-                      >
-                        {{ t.priority }}
-                      </span>
-                      @if (checklistCount(t.id); as sc) {
-                        <span class="home-mini-badge tabular-nums"><app-icon name="check-square" [size]="12" />{{ sc }}</span>
-                      }
-                      @if (hasTaskReminder(t.id)) {
-                        <span class="home-mini-badge"><app-icon name="bell" [size]="12" /></span>
-                      }
-                      @if (taskNoteCount(t.id); as nc) {
-                        <span class="home-mini-badge tabular-nums"><app-icon name="file-text" [size]="12" />{{ nc }}</span>
-                      }
-                      <span class="dash-row__time" [class.sb-overdue]="overdue">
-                        {{ taskDateLabel(t.due_date, t.due_time) }}
-                      </span>
+                @for (sec of taskSections(); track sec.id) {
+                  <div class="sb-group-bar">
+                    <div class="sb-group-bar__left" [class.sb-group-bar__left--overdue]="sec.id === 'overdue'">
+                      <span>{{ sec.label }}</span>
+                      <span class="sb-group-bar__count tabular-nums" [class.sb-group-bar__count--red]="sec.id === 'overdue'">{{ sec.tasks.length }}</span>
                     </div>
-                  }
-                </div>
+                  </div>
+                  <div class="dash-list" style="margin-bottom: 10px">
+                    @for (t of sec.tasks.slice(0, 8); track t.id) {
+                      @let bc = store.getTaskBreadcrumb(t);
+                      @let overdue = isOverdue(t.due_date, t.status);
+                      <div class="dash-row" [class.sb-row-overdue]="overdue">
+                        <button type="button" class="sb-check" [class.sb-check--overdue]="overdue" [class.sb-check--done]="t.status === 'done'" (click)="store.toggleTaskDone(t.id)" aria-label="Toggle task">
+                          @if (t.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
+                        </button>
+                        <div class="dash-row__main">
+                          <strong [class.sb-done-text]="t.status === 'done'">{{ t.title }}</strong>
+                          @if (bc.goalTitle) {
+                            <span class="sb-breadcrumb">{{ bc.goalTitle }} → {{ bc.subGoalTitle }}</span>
+                          }
+                        </div>
+                        <span
+                          class="sb-badge"
+                          [class.sb-badge--danger]="t.priority === 'high'"
+                          [class.sb-badge--accent]="t.priority === 'medium'"
+                          [class.sb-badge--neutral]="t.priority === 'low'"
+                        >
+                          {{ t.priority }}
+                        </span>
+                        @if (checklistCount(t.id); as sc) {
+                          <span class="home-mini-badge tabular-nums"><app-icon name="check-square" [size]="12" />{{ sc }}</span>
+                        }
+                        @if (hasTaskReminder(t.id)) {
+                          <span class="home-mini-badge"><app-icon name="bell" [size]="12" /></span>
+                        }
+                        @if (taskNoteCount(t.id); as nc) {
+                          <span class="home-mini-badge tabular-nums"><app-icon name="file-text" [size]="12" />{{ nc }}</span>
+                        }
+                        <span class="dash-row__time" [class.sb-overdue]="overdue">
+                          {{ taskDateLabel(t.due_date, t.due_time) || 'Inbox' }}
+                        </span>
+                      </div>
+                    }
+                  </div>
+                }
               }
             </section>
 
@@ -453,7 +464,7 @@ export class DashboardComponent {
   readonly formatShort = formatShortDate;
   readonly isOverdue = isOverdueDate;
 
-  readonly taskTab = signal<HomeTaskTab>('today');
+  readonly taskTab = signal<HomeTaskTab>('all');
 
   readonly quickActions: QuickAction[] = [
     { id: 'task', label: 'Add Task', icon: 'check-square' },
@@ -473,11 +484,11 @@ export class DashboardComponent {
   readonly todayTasksList = computed(() =>
     this.store.tasks().filter((t) => t.due_date === this.todayIso && t.status !== 'done')
   );
-  readonly upcomingTasksList = computed(() =>
+  readonly upcomingAndInboxTasks = computed(() =>
     this.store
       .tasks()
-      .filter((t) => Boolean(t.due_date && t.due_date > this.todayIso && t.status !== 'done'))
-      .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
+      .filter((t) => t.status !== 'done' && (!t.due_date || t.due_date > this.todayIso))
+      .sort((a, b) => (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31'))
   );
   readonly overdueTasks = computed(() =>
     this.store
@@ -485,12 +496,21 @@ export class DashboardComponent {
       .filter((t) => isOverdueDate(t.due_date, t.status))
       .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
   );
+  readonly openTasksTotal = computed(
+    () => this.overdueTasks().length + this.todayTasksList().length + this.upcomingAndInboxTasks().length
+  );
 
-  readonly activeTabTasks = computed(() => {
+  readonly taskSections = computed(() => {
     const tab = this.taskTab();
-    if (tab === 'upcoming') return this.upcomingTasksList();
-    if (tab === 'overdue') return this.overdueTasks();
-    return this.todayTasksList();
+    const groups = [
+      { id: 'overdue', label: 'Overdue', tasks: this.overdueTasks() },
+      { id: 'today', label: 'Today', tasks: this.todayTasksList() },
+      { id: 'upcoming', label: 'Upcoming / Inbox', tasks: this.upcomingAndInboxTasks() }
+    ];
+    if (tab !== 'all') {
+      return groups.filter((g) => g.id === tab && g.tasks.length > 0);
+    }
+    return groups.filter((g) => g.tasks.length > 0);
   });
 
   readonly allTasksDonePct = computed(() => {

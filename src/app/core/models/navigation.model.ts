@@ -98,14 +98,6 @@ export const NAV_SECTIONS: NavSection[] = [
       { id: 'areas', label: 'Areas', route: '/areas', icon: 'layers' },
       { id: 'calendar', label: 'Calendar', route: '/calendar', icon: 'calendar' }
     ]
-  },
-  {
-    id: 'system',
-    title: 'Career & System',
-    items: [
-      { id: 'jobs', label: 'Job Search', route: '/jobs', icon: 'briefcase' },
-      { id: 'review', label: 'Weekly Review', route: '/review', icon: 'clipboard-check' }
-    ]
   }
 ];
 

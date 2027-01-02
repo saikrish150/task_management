@@ -5,7 +5,6 @@ import { AuthService } from '../../../core/services/auth.service';
 import { SecondBrainStore } from '../../../core/services/data-store.service';
 import { LayoutService } from '../../../core/services/layout.service';
 import { ThemeService } from '../../../core/services/theme.service';
-import { getStartOfWeek } from '../../../core/utils/date.util';
 import { AppIconComponent } from '../../components/icon/icon.component';
 
 @Component({
@@ -128,20 +127,6 @@ import { AppIconComponent } from '../../components/icon/icon.component';
         }
       </nav>
 
-      @if (!layout.sidebarCollapsed()) {
-        <a routerLink="/review" class="sidebar__review-card" title="Weekly Review">
-          <div class="sidebar__review-top">
-            <app-icon name="sparkles" [size]="14" />
-            <span>Weekly Review</span>
-            <app-icon name="chevron-right" [size]="13" class="sidebar__review-arrow" />
-          </div>
-          <small>{{ reviewDoneThisWeek() ? 'Completed this week' : 'Review & plan next week' }}</small>
-          <div class="sb-progress" style="margin-top: 6px">
-            <div class="sb-progress__fill" [style.width.%]="reviewDoneThisWeek() ? 100 : 35"></div>
-          </div>
-        </a>
-      }
-
       <div class="sidebar__footer">
         <a
           routerLink="/settings"
@@ -258,10 +243,6 @@ export class SidebarComponent {
   readonly sections = NAV_SECTIONS;
 
   readonly topAreas = computed(() => this.store.areas().slice(0, 4));
-  readonly reviewDoneThisWeek = computed(() => {
-    const start = getStartOfWeek();
-    return this.store.reviews().some((r) => r.week_start === start);
-  });
 
   badgeFor(id: string): number | null {
     if (id === 'tasks') {
