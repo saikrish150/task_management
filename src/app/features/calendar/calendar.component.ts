@@ -85,6 +85,26 @@ interface CalEvent {
             <input type="text" class="sb-input" placeholder="Quick add task for this day..." [value]="quickTitle()" (input)="onQuickInput($event)" (keydown.enter)="addQuickTask()" />
             <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="addQuickTask()">Add</button>
           </div>
+          <div class="day-add-rem">
+            <button
+              type="button"
+              class="sb-choice-chip sb-choice-chip--sm"
+              [class.sb-choice-chip--active]="quickReminderEnabled()"
+              (click)="quickReminderEnabled.set(!quickReminderEnabled())"
+            >
+              <app-icon name="bell" [size]="12" />
+              <span>{{ quickReminderEnabled() ? 'Reminder on' : 'Add reminder' }}</span>
+            </button>
+            @if (quickReminderEnabled()) {
+              <input
+                type="time"
+                class="sb-input day-add-rem__time"
+                aria-label="Reminder time"
+                [value]="quickReminderTime()"
+                (input)="quickReminderTime.set(val($event))"
+              />
+            }
+          </div>
           @if (quickError()) { <span class="sb-field-error">{{ quickError() }}</span> }
         </div>
 
@@ -139,6 +159,8 @@ interface CalEvent {
       .day-add-wrap { display: flex; flex-direction: column; margin-bottom: 14px; }
       .day-add { display: flex; }
       .day-add .sb-input { flex: 1; min-width: 0; margin-right: 8px; }
+      .day-add-rem { display: flex; align-items: center; margin-top: 8px; }
+      .day-add-rem__time { width: 118px; height: 28px; padding: 2px 8px; font-size: 0.76rem; margin-left: 4px; }
     `
   ]
 })
@@ -154,6 +176,8 @@ export class CalendarComponent {
   readonly selectedDate = signal(this.today);
   readonly quickTitle = signal('');
   readonly quickError = signal('');
+  readonly quickReminderEnabled = signal(false);
+  readonly quickReminderTime = signal('09:00');
 
   readonly monthLabel = computed(() =>
     new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(this.cursorDate())
@@ -238,8 +262,16 @@ export class CalendarComponent {
       return;
     }
     this.quickError.set('');
-    await this.store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title, description: '', status: 'planned', priority: 'medium', due_date: this.selectedDate(), due_time: null });
+    const dueTime = this.quickReminderEnabled() ? this.quickReminderTime() || '09:00' : null;
+    const created = await this.store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title, description: '', status: 'planned', priority: 'medium', due_date: this.selectedDate(), due_time: dueTime });
+    if (this.quickReminderEnabled()) {
+      const remindDate = new Date(`${this.selectedDate()}T${dueTime}:00`);
+      if (!Number.isNaN(remindDate.getTime())) {
+        await this.store.createReminder({ title, note: 'Calendar task reminder', remind_at: remindDate.toISOString(), repeat_rule: 'none', status: 'pending', entity_type: 'task', entity_id: created.task.id });
+      }
+    }
     this.quickTitle.set('');
-    this.toast.success('Scheduled task', `Added to ${this.selectedDate()}`);
+    this.quickReminderEnabled.set(false);
+    this.toast.success('Scheduled task', dueTime ? `Added to ${this.selectedDate()} · Reminder ${dueTime}` : `Added to ${this.selectedDate()}`);
   }
 }

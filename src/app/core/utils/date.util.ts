@@ -19,6 +19,27 @@ export function getStartOfWeek(date: Date = new Date()): string {
   return toIsoDate(d);
 }
 
+export function getEndOfWeek(date: Date = new Date()): string {
+  return addDays(getStartOfWeek(date), 6);
+}
+
+export function isInCurrentWeek(dateStr: string | null, status?: string): boolean {
+  if (!dateStr || status === 'done' || status === 'completed') {
+    return false;
+  }
+  const start = getStartOfWeek();
+  const end = addDays(start, 6);
+  const iso = dateStr.slice(0, 10);
+  return iso >= start && iso <= end;
+}
+
+export function isInCurrentMonth(dateStr: string | null, status?: string): boolean {
+  if (!dateStr || status === 'done' || status === 'completed') {
+    return false;
+  }
+  return dateStr.slice(0, 7) === toIsoDate().slice(0, 7);
+}
+
 export function getLastNDates(count: number, end: Date = new Date()): string[] {
   const dates: string[] = [];
   for (let i = count - 1; i >= 0; i--) {
@@ -29,11 +50,25 @@ export function getLastNDates(count: number, end: Date = new Date()): string[] {
   return dates;
 }
 
-export function isOverdueDate(dateStr: string | null, status?: string): boolean {
+export function isOverdueDate(dateStr: string | null, status?: string, dueTime?: string | null): boolean {
   if (!dateStr || status === 'done' || status === 'completed') {
     return false;
   }
-  return dateStr < toIsoDate();
+  const iso = dateStr.slice(0, 10);
+  const today = toIsoDate();
+  if (iso < today) {
+    return true;
+  }
+  if (iso === today && dueTime) {
+    const match = /^(\d{1,2}):(\d{2})/.exec(dueTime.trim());
+    if (match) {
+      const now = new Date();
+      const dueMinutes = Number(match[1]) * 60 + Number(match[2]);
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      return nowMinutes > dueMinutes;
+    }
+  }
+  return false;
 }
 
 export function formatShortDate(dateStr: string | null): string {

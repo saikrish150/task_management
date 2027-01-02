@@ -141,8 +141,14 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                   <div class="dash-list" style="margin-bottom: 10px">
                     @for (t of sec.tasks.slice(0, 8); track t.id) {
                       @let bc = store.getTaskBreadcrumb(t);
-                      @let overdue = isOverdue(t.due_date, t.status);
-                      <div class="dash-row" [class.sb-row-overdue]="overdue">
+                      @let overdue = isOverdue(t.due_date, t.status, t.due_time);
+                      <div
+                        class="dash-row"
+                        [class.sb-prio-high]="t.status !== 'done' && t.priority === 'high'"
+                        [class.sb-prio-medium]="t.status !== 'done' && t.priority === 'medium'"
+                        [class.sb-prio-low]="t.status !== 'done' && t.priority === 'low'"
+                        [class.sb-row-overdue]="overdue"
+                      >
                         <button type="button" class="sb-check" [class.sb-check--overdue]="overdue" [class.sb-check--done]="t.status === 'done'" (click)="store.toggleTaskDone(t.id)" aria-label="Toggle task">
                           @if (t.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
                         </button>
@@ -156,7 +162,7 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                           class="sb-badge"
                           [class.sb-badge--danger]="t.priority === 'high'"
                           [class.sb-badge--accent]="t.priority === 'medium'"
-                          [class.sb-badge--neutral]="t.priority === 'low'"
+                          [class.sb-badge--low]="t.priority === 'low'"
                         >
                           {{ t.priority }}
                         </span>
@@ -482,7 +488,9 @@ export class DashboardComponent {
   readonly recentNotes = computed(() => this.store.notes().filter((n) => !n.is_archived).slice(0, 4));
 
   readonly todayTasksList = computed(() =>
-    this.store.tasks().filter((t) => t.due_date === this.todayIso && t.status !== 'done')
+    this.store
+      .tasks()
+      .filter((t) => t.due_date === this.todayIso && t.status !== 'done' && !isOverdueDate(t.due_date, t.status, t.due_time))
   );
   readonly upcomingAndInboxTasks = computed(() =>
     this.store
@@ -493,7 +501,7 @@ export class DashboardComponent {
   readonly overdueTasks = computed(() =>
     this.store
       .tasks()
-      .filter((t) => isOverdueDate(t.due_date, t.status))
+      .filter((t) => isOverdueDate(t.due_date, t.status, t.due_time))
       .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
   );
   readonly openTasksTotal = computed(

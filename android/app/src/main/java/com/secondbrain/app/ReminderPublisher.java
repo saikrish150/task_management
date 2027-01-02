@@ -1,0 +1,27 @@
+package com.secondbrain.app;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+/**
+ * Triggered by AlarmManager when a scheduled reminder reaches its due time.
+ */
+public class ReminderPublisher extends BroadcastReceiver {
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (intent == null) {
+            return;
+        }
+        int notifId = intent.getIntExtra(ReminderNotificationHelper.EXTRA_NOTIF_ID, 0);
+        String reminderId = intent.getStringExtra(ReminderNotificationHelper.EXTRA_REMINDER_ID);
+        String title = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE);
+        String body = intent.getStringExtra(ReminderNotificationHelper.EXTRA_BODY);
+
+        if (reminderId == null || reminderId.isEmpty()) {
+            return;
+        }
+        ReminderNotificationHelper.showNotification(context, notifId, reminderId, title, body);
+    }
+}

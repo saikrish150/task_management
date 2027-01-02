@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { Note, Reminder, RepeatRule, Task, TaskPriority, TaskStatus } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { LayoutService } from '../../core/services/layout.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { ToastService } from '../../core/services/toast.service';
 import {
   addDays,
@@ -12,6 +14,8 @@ import {
   formatShortDate,
   getLastNDates,
   getStartOfWeek,
+  isInCurrentMonth,
+  isInCurrentWeek,
   isOverdueDate,
   toIsoDate,
   toLocalDateTimeInput
@@ -21,13 +25,14 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
 
-type TaskViewTab = 'today' | 'upcoming' | 'overdue' | 'inbox' | 'all' | 'completed';
+type TaskViewTab = 'today' | 'week' | 'month' | 'upcoming' | 'overdue' | 'inbox' | 'all' | 'completed';
+type TaskDisplayMode = 'list' | 'board';
 const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2 };
 
 @Component({
   selector: 'app-tasks',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent],
+  imports: [ReactiveFormsModule, RouterLink, CdkDropList, CdkDrag, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header
@@ -35,6 +40,14 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
       [subtitle]="headerSubtitle()"
     >
       <div actions class="sb-row-actions">
+        <div class="sb-tabs" role="group" aria-label="Task display mode">
+          <button type="button" class="sb-tab" [class.sb-tab--active]="displayMode() === 'list'" (click)="displayMode.set('list')">
+            <app-icon name="list" [size]="14" style="margin-right:4px" />List
+          </button>
+          <button type="button" class="sb-tab" [class.sb-tab--active]="displayMode() === 'board'" (click)="displayMode.set('board')">
+            <app-icon name="layout-grid" [size]="14" style="margin-right:4px" />Board
+          </button>
+        </div>
         <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="openCreate()">
           <app-icon name="plus" [size]="15" />
           <span>New Task</span>
@@ -42,8 +55,8 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
       </div>
     </app-page-header>
 
-    <!-- Image 4 Asymmetric 2-Column Layout: Main Tasks + Right Insights Rail -->
-    <div class="sb-tasks-2col">
+    <!-- Asymmetric 2-Column Layout in List mode, full-width Kanban in Board mode -->
+    <div [class.sb-tasks-2col]="displayMode() === 'list'">
       <div style="min-width: 0">
         <!-- Pill Tabs with Live Counts -->
         <div class="home-task-tabs" role="tablist" aria-label="Task views">
@@ -93,13 +106,12 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
           <select class="sb-select" aria-label="Filter by status" [value]="statusFilter()" (change)="statusFilter.set(val($event))">
             <option value="">All Statuses</option>
             <option value="inbox">Inbox</option>
-            <option value="planned">Planned</option>
-            <option value="in_progress">In Progress</option>
+            <option value="planned">Todo</option>
             <option value="done">Done</option>
           </select>
         </div>
 
-        @if (filteredTasks().length === 0) {
+        @if (filteredTasks().length === 0 && displayMode() === 'list') {
           <app-empty-state
             icon="check-square"
             [title]="searchQuery().trim() ? 'No matching tasks' : 'No tasks in this view'"
@@ -107,6 +119,110 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
             actionLabel="Add Task"
             (action)="openCreate()"
           />
+        } @else if (displayMode() === 'board') {
+          <div class="sb-task-board" aria-label="Task Kanban board">
+            @for (col of statusOptions; track col.value) {
+              @let colTasks = tasksInColumn(col.value);
+              <section
+                class="sb-task-col"
+                cdkDropList
+                [id]="'task-col-' + col.value"
+                [cdkDropListData]="colTasks"
+                [cdkDropListConnectedTo]="boardColumnIds"
+                (cdkDropListDropped)="onBoardDrop($event, col.value)"
+              >
+                <header class="sb-task-col__head">
+                  <div class="sb-task-col__title">
+                    <span [class]="'sb-task-col__dot sb-task-col__dot--' + col.value"></span>
+                    <span>{{ col.label }}</span>
+                    <span class="sb-badge sb-badge--accent tabular-nums">{{ colTasks.length }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="sb-btn sb-btn--ghost sb-btn--icon"
+                    style="width:26px;height:26px"
+                    [attr.aria-label]="'Add task to ' + col.label"
+                    (click)="openCreate(col.value)"
+                  >
+                    <app-icon name="plus" [size]="14" />
+                  </button>
+                </header>
+                <div class="sb-task-col__items">
+                  @if (colTasks.length === 0) {
+                    <div class="sb-task-col__empty">Drop tasks here</div>
+                  } @else {
+                    @for (task of colTasks; track task.id) {
+                      @let bc = store.getTaskBreadcrumb(task);
+                      @let checklist = checklistFor(task.id);
+                      @let doneChecks = countDoneChecks(checklist);
+                      @let linkedRem = reminderForTask(task.id);
+                      @let linkedNoteCount = notesForTask(task.id).length;
+                      @let overdue = isOverdue(task.due_date, task.status, task.due_time);
+                      <article
+                        class="sb-task-kcard"
+                        [class.sb-prio-high]="task.status !== 'done' && task.priority === 'high'"
+                        [class.sb-prio-medium]="task.status !== 'done' && task.priority === 'medium'"
+                        [class.sb-prio-low]="task.status !== 'done' && task.priority === 'low'"
+                        [class.sb-row-overdue]="overdue"
+                        cdkDrag
+                        [cdkDragData]="task"
+                      >
+                        <div class="sb-task-kcard__top">
+                          <button
+                            type="button"
+                            class="sb-check"
+                            [class.sb-check--overdue]="overdue"
+                            [class.sb-check--done]="task.status === 'done'"
+                            [attr.aria-label]="task.status === 'done' ? 'Mark task incomplete' : 'Mark task complete'"
+                            (click)="store.toggleTaskDone(task.id)"
+                          >
+                            @if (task.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
+                          </button>
+                          <h3 class="sb-task-kcard__title" [class.sb-done-text]="task.status === 'done'" (click)="openEdit(task)">{{ task.title }}</h3>
+                        </div>
+                        <div class="sb-task-kcard__meta">
+                          @if (bc.goalTitle && bc.subGoalTitle) {
+                            <a class="sb-badge sb-badge--neutral" [routerLink]="['/goals', bc.goalId]" (click)="$event.stopPropagation()">
+                              {{ bc.subGoalTitle }}
+                            </a>
+                          }
+                          @if (task.due_date) {
+                            <span class="sb-muted" [class.sb-overdue]="overdue" style="font-size:0.74rem">
+                              {{ formatDate(task.due_date) }}{{ task.due_time ? ' · ' + task.due_time.slice(0, 5) : '' }}
+                            </span>
+                          }
+                          @if (checklist.length > 0) {
+                            <span class="home-mini-badge tabular-nums"><app-icon name="check-square" [size]="11" />{{ doneChecks }}/{{ checklist.length }}</span>
+                          }
+                          @if (linkedRem) {
+                            <span class="home-mini-badge"><app-icon name="bell" [size]="11" /></span>
+                          }
+                          @if (linkedNoteCount > 0) {
+                            <span class="home-mini-badge tabular-nums"><app-icon name="file-text" [size]="11" />{{ linkedNoteCount }}</span>
+                          }
+                        </div>
+                        <div class="sb-task-kcard__foot">
+                          <span
+                            class="sb-badge"
+                            [class.sb-badge--danger]="task.priority === 'high'"
+                            [class.sb-badge--accent]="task.priority === 'medium'"
+                            [class.sb-badge--low]="task.priority === 'low'"
+                            style="text-transform:capitalize"
+                          >
+                            {{ task.priority }}
+                          </span>
+                          <div class="sb-row-actions">
+                            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" style="width:26px;height:26px" aria-label="Edit task" (click)="openEdit(task)"><app-icon name="edit" [size]="13" /></button>
+                            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" style="width:26px;height:26px" aria-label="Delete task" (click)="deleteTask(task)"><app-icon name="trash" [size]="13" /></button>
+                          </div>
+                        </div>
+                      </article>
+                    }
+                  }
+                </div>
+              </section>
+            }
+          </div>
         } @else {
           @for (grp of groupedSections(); track grp.id) {
             <div class="sb-group-bar">
@@ -125,8 +241,14 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                 @let doneChecks = countDoneChecks(checklist);
                 @let linkedRem = reminderForTask(task.id);
                 @let linkedNoteCount = notesForTask(task.id).length;
-                @let overdue = isOverdue(task.due_date, task.status);
-                <article class="sb-card task-item" [class.sb-row-overdue]="overdue">
+                @let overdue = isOverdue(task.due_date, task.status, task.due_time);
+                <article
+                  class="sb-card task-item"
+                  [class.sb-prio-high]="task.status !== 'done' && task.priority === 'high'"
+                  [class.sb-prio-medium]="task.status !== 'done' && task.priority === 'medium'"
+                  [class.sb-prio-low]="task.status !== 'done' && task.priority === 'low'"
+                  [class.sb-row-overdue]="overdue"
+                >
                   <button
                     type="button"
                     class="sb-check"
@@ -170,7 +292,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                     class="sb-badge"
                     [class.sb-badge--danger]="task.priority === 'high'"
                     [class.sb-badge--accent]="task.priority === 'medium'"
-                    [class.sb-badge--neutral]="task.priority === 'low'"
+                    [class.sb-badge--low]="task.priority === 'low'"
                     style="align-self:center;text-transform:capitalize"
                   >
                     {{ task.priority }}
@@ -188,6 +310,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
       </div>
 
       <!-- RIGHT INSIGHTS RAIL (Image 4: This Week + Mini Calendar + Completion + Overdue + Focus Next) -->
+      @if (displayMode() === 'list') {
       <aside class="sb-dash-col">
         <section class="sb-card sb-card--padded">
           <div class="sb-section-head">
@@ -267,6 +390,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
           </section>
         }
       </aside>
+      }
     </div>
 
     <!-- Image 1 & 6 Add / Edit Task Modal (Desktop Centered / Mobile Bottom Sheet) -->
@@ -322,6 +446,49 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                 </div>
               </div>
 
+              <!-- Reminder Card right below Due Date/Time (immediately visible above the fold) -->
+              <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="reminderEnabled()">
+                <button type="button" class="sb-toggle-card__head" (click)="toggleReminderSection()">
+                  <app-icon name="bell" [size]="16" class="sb-toggle-card__icon" />
+                  <div class="sb-toggle-card__title" style="display:flex;flex-direction:column;">
+                    <span>Reminder</span>
+                    <small style="font-weight:400;color:var(--text-muted);font-size:0.7rem">{{ reminderHint() }}</small>
+                  </div>
+                  <span class="sb-switch" [class.sb-switch--on]="reminderEnabled()" aria-hidden="true"></span>
+                </button>
+                @if (reminderEnabled()) {
+                  <div class="sb-toggle-card__body">
+                    <div class="sb-preset-chips" style="margin-top:0">
+                      @if (form.controls.due_date.value) {
+                        <button type="button" class="sb-choice-chip sb-choice-chip--sm" [class.sb-choice-chip--active]="reminderUsesDue()" (click)="setReminderPreset('due')">At due time</button>
+                      }
+                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setReminderPreset('1h')">In 1 hour</button>
+                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setReminderPreset('tonight')">Tonight 8 PM</button>
+                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setReminderPreset('tomorrow')">Tomorrow 9 AM</button>
+                    </div>
+                    <input type="datetime-local" class="sb-input" aria-label="Reminder date and time" [value]="reminderAt()" (input)="onReminderAtInput($event)" />
+                    @if (notifications.permission() === 'default') {
+                      <button type="button" class="sb-choice-chip sb-choice-chip--sm sb-choice-chip--active" (click)="requestNotificationPermission()">
+                        <app-icon name="bell" [size]="12" /><span>Allow device notifications</span>
+                      </button>
+                    } @else if (notifications.permission() === 'denied') {
+                      <small class="sb-field-error" style="margin-top:0">Notifications are blocked in device settings.</small>
+                    }
+                    <div class="sb-step-track" role="radiogroup" aria-label="Reminder repeat rule">
+                      @for (rep of repeatOptions; track rep.value) {
+                        <button type="button" class="sb-step-pill" [class.sb-step-pill--active]="reminderRepeat() === rep.value" (click)="reminderRepeat.set(rep.value)">{{ rep.label }}</button>
+                      }
+                    </div>
+                    @if (editingReminderId()) {
+                      <div class="sb-row-actions">
+                        <span class="sb-badge sb-badge--accent">Linked reminder active</span>
+                        <button type="button" class="sb-btn sb-btn--danger sb-btn--sm" (click)="removeLinkedReminder()">Remove</button>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+
               <div class="sb-field sb-form-grid__full">
                 <span class="sb-label">Priority</span>
                 <div class="sb-priority-grid" role="radiogroup" aria-label="Task priority">
@@ -348,7 +515,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
 
               <div class="sb-field sb-form-grid__full">
                 <span class="sb-label">Status</span>
-                <div class="sb-step-track" role="radiogroup" aria-label="Task status">
+                <div class="sb-step-track sb-step-track--3" role="radiogroup" aria-label="Task status">
                   @for (st of statusOptions; track st.value) {
                     <button
                       type="button"
@@ -436,39 +603,6 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                           <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Remove draft subtask" (click)="removeDraftSubtask($index)"><app-icon name="x" [size]="14" /></button>
                         </div>
                       }
-                    }
-                  </div>
-                }
-              </div>
-
-              <!-- Reminder Card with iOS Toggle Switch (Images 1 & 6) -->
-              <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="reminderEnabled()">
-                <button type="button" class="sb-toggle-card__head" (click)="toggleReminderSection()">
-                  <app-icon name="bell" [size]="16" class="sb-toggle-card__icon" />
-                  <div class="sb-toggle-card__title" style="display:flex;flex-direction:column;">
-                    <span>Reminder</span>
-                    <small style="font-weight:400;color:var(--text-muted);font-size:0.7rem">Notify me before this task is due</small>
-                  </div>
-                  <span class="sb-switch" [class.sb-switch--on]="reminderEnabled()" aria-hidden="true"></span>
-                </button>
-                @if (reminderEnabled()) {
-                  <div class="sb-toggle-card__body">
-                    <div class="sb-preset-chips" style="margin-top:0">
-                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setReminderPreset('1h')">In 1 hour</button>
-                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setReminderPreset('tonight')">Tonight 8 PM</button>
-                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setReminderPreset('tomorrow')">Tomorrow 9 AM</button>
-                    </div>
-                    <input type="datetime-local" class="sb-input" aria-label="Reminder date and time" [value]="reminderAt()" (input)="reminderAt.set(val($event))" />
-                    <div class="sb-step-track" role="radiogroup" aria-label="Reminder repeat rule">
-                      @for (rep of repeatOptions; track rep.value) {
-                        <button type="button" class="sb-step-pill" [class.sb-step-pill--active]="reminderRepeat() === rep.value" (click)="reminderRepeat.set(rep.value)">{{ rep.label }}</button>
-                      }
-                    </div>
-                    @if (editingReminderId()) {
-                      <div class="sb-row-actions">
-                        <span class="sb-badge sb-badge--accent">Linked reminder active</span>
-                        <button type="button" class="sb-btn sb-btn--danger sb-btn--sm" (click)="removeLinkedReminder()">Remove</button>
-                      </div>
                     }
                   </div>
                 }
@@ -562,6 +696,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
 })
 export class TasksComponent {
   readonly store = inject(SecondBrainStore);
+  readonly notifications = inject(NotificationService);
   private readonly layout = inject(LayoutService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
@@ -572,6 +707,8 @@ export class TasksComponent {
 
   readonly viewTabs: { id: TaskViewTab; label: string }[] = [
     { id: 'today', label: 'Today' },
+    { id: 'week', label: 'This Week' },
+    { id: 'month', label: 'This Month' },
     { id: 'upcoming', label: 'Upcoming' },
     { id: 'overdue', label: 'Overdue' },
     { id: 'inbox', label: 'Inbox' },
@@ -587,8 +724,7 @@ export class TasksComponent {
 
   readonly statusOptions: { value: TaskStatus; label: string }[] = [
     { value: 'inbox', label: 'Inbox' },
-    { value: 'planned', label: 'Planned' },
-    { value: 'in_progress', label: 'Active' },
+    { value: 'planned', label: 'Todo' },
     { value: 'done', label: 'Done' }
   ];
 
@@ -600,6 +736,8 @@ export class TasksComponent {
   ];
 
   readonly activeView = signal<TaskViewTab>('all');
+  readonly displayMode = signal<TaskDisplayMode>('list');
+  readonly boardColumnIds = ['task-col-inbox', 'task-col-planned', 'task-col-done'];
   readonly searchQuery = signal('');
   readonly goalFilter = signal('');
   readonly projectFilter = signal('');
@@ -614,9 +752,21 @@ export class TasksComponent {
   readonly newCheckTitle = signal('');
   readonly draftSubtasks = signal<string[]>([]);
   readonly reminderEnabled = signal(false);
+  readonly reminderUsesDue = signal(true);
   readonly editingReminderId = signal<string | null>(null);
   readonly reminderAt = signal('');
   readonly reminderRepeat = signal<RepeatRule>('none');
+  readonly reminderHint = computed(() => {
+    if (!this.reminderEnabled()) {
+      return this.form.controls.due_date.value
+        ? 'Notify on due date & time'
+        : 'Notify me with +1h / +2h / +1d / Done actions';
+    }
+    const at = this.reminderAt();
+    if (!at) return 'Pick a reminder date & time';
+    const d = new Date(at);
+    return Number.isNaN(d.getTime()) ? 'Pick a valid date & time' : `Alert at ${formatDateTime(d.toISOString())}`;
+  });
   readonly noteEnabled = signal(false);
   readonly noteMode = signal<'new' | 'existing'>('new');
   readonly newNoteTitle = signal('');
@@ -637,7 +787,7 @@ export class TasksComponent {
 
   readonly doneCount = computed(() => this.store.tasks().filter((t) => t.status === 'done').length);
   readonly activeCount = computed(() => this.store.tasks().filter((t) => t.status !== 'done').length);
-  readonly overdueCount = computed(() => this.store.tasks().filter((t) => isOverdueDate(t.due_date, t.status)).length);
+  readonly overdueCount = computed(() => this.store.tasks().filter((t) => isOverdueDate(t.due_date, t.status, t.due_time)).length);
   readonly completionPct = computed(() => {
     const total = this.store.tasks().length;
     return total === 0 ? 0 : Math.round((this.doneCount() / total) * 100);
@@ -722,15 +872,17 @@ export class TasksComponent {
       : null;
 
     const list = this.store.tasks().filter((t) => {
-      if (view === 'today' && (t.due_date !== today || t.status === 'done')) return false;
+      if (view === 'today' && (t.due_date !== today || t.status === 'done' || isOverdueDate(t.due_date, t.status, t.due_time))) return false;
+      if (view === 'week' && !isInCurrentWeek(t.due_date, t.status)) return false;
+      if (view === 'month' && !isInCurrentMonth(t.due_date, t.status)) return false;
       if (view === 'upcoming' && (!t.due_date || t.due_date <= today || t.status === 'done')) return false;
-      if (view === 'overdue' && !isOverdueDate(t.due_date, t.status)) return false;
+      if (view === 'overdue' && !isOverdueDate(t.due_date, t.status, t.due_time)) return false;
       if (view === 'inbox' && (t.status !== 'inbox' || t.sub_goal_id)) return false;
       if (view === 'completed' && t.status !== 'done') return false;
       if (subGoalIdsForGoal && (!t.sub_goal_id || !subGoalIdsForGoal.has(t.sub_goal_id))) return false;
       if (projectId && t.project_id !== projectId) return false;
       if (priority && t.priority !== priority) return false;
-      if (status && t.status !== status) return false;
+      if (status && (status === 'planned' ? t.status !== 'planned' && t.status !== 'in_progress' : t.status !== status)) return false;
       if (q && !t.title.toLowerCase().includes(q) && !t.description.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -749,8 +901,8 @@ export class TasksComponent {
       return [{ id: view, label: this.viewTabs.find((x) => x.id === view)?.label ?? 'Tasks', tasks: list }];
     }
     const today = this.todayIso;
-    const overdue = list.filter((t) => isOverdueDate(t.due_date, t.status));
-    const dueToday = list.filter((t) => t.status !== 'done' && t.due_date === today);
+    const overdue = list.filter((t) => isOverdueDate(t.due_date, t.status, t.due_time));
+    const dueToday = list.filter((t) => t.status !== 'done' && t.due_date === today && !isOverdueDate(t.due_date, t.status, t.due_time));
     const upcoming = list.filter((t) => t.status !== 'done' && Boolean(t.due_date && t.due_date > today));
     const backlog = list.filter((t) => t.status !== 'done' && !t.due_date);
     const done = list.filter((t) => t.status === 'done');
@@ -774,16 +926,58 @@ export class TasksComponent {
         this.openCreate();
       }
     });
+    this.form.controls.due_date.valueChanges.subscribe(() => this.syncReminderToDueIfAuto());
+    this.form.controls.due_time.valueChanges.subscribe(() => this.syncReminderToDueIfAuto());
+  }
+
+  private syncReminderToDueIfAuto(): void {
+    if (this.reminderEnabled() && this.reminderUsesDue() && this.form.controls.due_date.value) {
+      this.setReminderPreset('due');
+    }
+  }
+
+  onReminderAtInput(event: Event): void {
+    this.reminderUsesDue.set(false);
+    this.reminderAt.set(this.val(event));
+  }
+
+  async requestNotificationPermission(): Promise<void> {
+    const res = await this.notifications.requestPermission();
+    this.toast.info('Notifications', res === 'granted' ? 'Device alerts enabled.' : `Status: ${res}`);
   }
 
   tabCount(tab: TaskViewTab): number {
     const all = this.store.tasks();
-    if (tab === 'today') return all.filter((t) => t.due_date === this.todayIso && t.status !== 'done').length;
+    if (tab === 'today') return all.filter((t) => t.due_date === this.todayIso && t.status !== 'done' && !isOverdueDate(t.due_date, t.status, t.due_time)).length;
+    if (tab === 'week') return all.filter((t) => isInCurrentWeek(t.due_date, t.status)).length;
+    if (tab === 'month') return all.filter((t) => isInCurrentMonth(t.due_date, t.status)).length;
     if (tab === 'upcoming') return all.filter((t) => Boolean(t.due_date && t.due_date > this.todayIso && t.status !== 'done')).length;
-    if (tab === 'overdue') return all.filter((t) => isOverdueDate(t.due_date, t.status)).length;
+    if (tab === 'overdue') return all.filter((t) => isOverdueDate(t.due_date, t.status, t.due_time)).length;
     if (tab === 'inbox') return all.filter((t) => t.status === 'inbox' && !t.sub_goal_id).length;
     if (tab === 'completed') return all.filter((t) => t.status === 'done').length;
     return all.length;
+  }
+
+  tasksInColumn(status: TaskStatus): Task[] {
+    return this.filteredTasks().filter((t) =>
+      status === 'planned' ? t.status === 'planned' || t.status === 'in_progress' : t.status === status
+    );
+  }
+
+  async onBoardDrop(event: CdkDragDrop<Task[]>, newStatus: TaskStatus): Promise<void> {
+    const task = event.item.data as Task;
+    if (!task || (newStatus === 'planned' ? task.status === 'planned' || task.status === 'in_progress' : task.status === newStatus)) {
+      return;
+    }
+    const rollup = await this.store.updateTask(task.id, { status: newStatus });
+    const colLabel = this.statusOptions.find((s) => s.value === newStatus)?.label ?? newStatus;
+    if (rollup.goalCompleted && rollup.goalTitle) {
+      this.toast.success('Goal Completed!', `All sub-goals under "${rollup.goalTitle}" are complete.`);
+    } else if (rollup.subGoalCompleted) {
+      this.toast.success('Sub-goal completed', 'Every task inside this sub-goal is done.');
+    } else {
+      this.toast.info('Task moved', `${task.title} → ${colLabel}`);
+    }
   }
 
   val(event: Event): string {
@@ -834,8 +1028,18 @@ export class TasksComponent {
     this.form.controls.due_date.setValue(addDays(this.todayIso, add));
   }
 
-  setReminderPreset(mode: '1h' | 'tonight' | 'tomorrow'): void {
+  setReminderPreset(mode: 'due' | '1h' | 'tonight' | 'tomorrow'): void {
     const target = new Date();
+    if (mode === 'due' && this.form.controls.due_date.value) {
+      const time = this.form.controls.due_time.value || '09:00';
+      const parsed = new Date(`${this.form.controls.due_date.value}T${time}:00`);
+      if (!Number.isNaN(parsed.getTime())) {
+        this.reminderUsesDue.set(true);
+        this.reminderAt.set(toLocalDateTimeInput(parsed.toISOString()));
+        return;
+      }
+    }
+    this.reminderUsesDue.set(false);
     if (mode === '1h') {
       target.setHours(target.getHours() + 1, target.getMinutes(), 0, 0);
     } else if (mode === 'tonight') {
@@ -851,20 +1055,30 @@ export class TasksComponent {
   toggleReminderSection(): void {
     const next = !this.reminderEnabled();
     this.reminderEnabled.set(next);
-    if (next && !this.reminderAt()) this.setReminderPreset('1h');
+    if (next) {
+      if (this.form.controls.due_date.value) {
+        this.setReminderPreset('due');
+      } else if (!this.reminderAt()) {
+        this.setReminderPreset('1h');
+      }
+      if (this.notifications.permission() === 'default') {
+        void this.notifications.requestPermission();
+      }
+    }
   }
 
   toggleNoteSection(): void {
     this.noteEnabled.update((v) => !v);
   }
 
-  openCreate(): void {
+  openCreate(presetStatus?: TaskStatus): void {
     this.editingTaskId.set(null);
     this.submitted.set(false);
     this.newCheckTitle.set('');
     this.draftSubtasks.set([]);
     this.subtasksOpen.set(false);
     this.reminderEnabled.set(false);
+    this.reminderUsesDue.set(true);
     this.editingReminderId.set(null);
     this.reminderAt.set('');
     this.reminderRepeat.set('none');
@@ -876,7 +1090,7 @@ export class TasksComponent {
     this.form.reset({
       title: '',
       description: '',
-      status: this.activeView() === 'inbox' ? 'inbox' : 'planned',
+      status: presetStatus ?? (this.activeView() === 'inbox' ? 'inbox' : 'planned'),
       priority: 'medium',
       due_date: this.activeView() === 'today' ? toIsoDate() : '',
       due_time: '',
@@ -896,6 +1110,7 @@ export class TasksComponent {
     const existingRem = this.reminderForTask(task.id);
     this.editingReminderId.set(existingRem?.id ?? null);
     this.reminderEnabled.set(Boolean(existingRem));
+    this.reminderUsesDue.set(!existingRem);
     this.reminderAt.set(
       existingRem
         ? toLocalDateTimeInput(existingRem.status === 'snoozed' && existingRem.snoozed_until ? existingRem.snoozed_until : existingRem.remind_at)
@@ -911,7 +1126,7 @@ export class TasksComponent {
     this.form.reset({
       title: task.title,
       description: task.description,
-      status: task.status,
+      status: task.status === 'in_progress' ? 'planned' : task.status,
       priority: task.priority,
       due_date: task.due_date ?? '',
       due_time: task.due_time ?? '',

@@ -24,6 +24,13 @@
 
         </activity>
 
+        <receiver
+            android:name=".ReminderPublisher"
+            android:exported="false" />
+        <receiver
+            android:name=".ReminderActionReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

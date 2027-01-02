@@ -162,6 +162,7 @@ export class SecondBrainStore {
   );
 
   constructor() {
+    this.notifications.setActionHandler((event) => this.handleNativeReminderAction(event));
     effect(() => {
       const uid = this.auth.currentUserId();
       if (!uid) {
@@ -246,6 +247,7 @@ export class SecondBrainStore {
       }
 
       this.loaded.set(true);
+      await this.notifications.drainPendingNativeActions();
       this.notifications.startPolling(() => this.reminders());
       void this.notifications.syncAllNativeReminders(this.reminders());
     } catch (err) {
@@ -770,25 +772,50 @@ export class SecondBrainStore {
     this.persistLocalIfNeeded();
   }
 
-  async snoozeReminder(id: string, mode: '1h' | 'tomorrow'): Promise<void> {
+  async snoozeReminder(id: string, mode: '1h' | '2h' | '1d' | 'tomorrow', explicitTargetMs?: number): Promise<void> {
     const existing = this.reminders().find((r) => r.id === id);
     let nextDate: Date;
-    if (mode === '1h') {
+    if (explicitTargetMs && explicitTargetMs > 0) {
+      nextDate = new Date(explicitTargetMs);
+    } else if (mode === 'tomorrow') {
+      nextDate = new Date();
+      nextDate.setDate(nextDate.getDate() + 1);
+      nextDate.setHours(9, 0, 0, 0);
+    } else {
       const currentIso =
         existing?.status === 'snoozed' && existing.snoozed_until
           ? existing.snoozed_until
           : existing?.remind_at;
       const baseMs = Math.max(Date.now(), currentIso ? new Date(currentIso).getTime() || 0 : 0);
-      nextDate = new Date(baseMs + 60 * 60 * 1000);
-    } else {
-      nextDate = new Date();
-      nextDate.setDate(nextDate.getDate() + 1);
-      nextDate.setHours(9, 0, 0, 0);
+      const addMs =
+        mode === '2h' ? 2 * 60 * 60 * 1000 : mode === '1d' ? 24 * 60 * 60 * 1000 : 60 * 60 * 1000;
+      nextDate = new Date(baseMs + addMs);
     }
     await this.updateReminder(id, {
       status: 'snoozed',
       snoozed_until: nextDate.toISOString()
     });
+  }
+
+  private async handleNativeReminderAction(event: {
+    reminderId: string;
+    action: 'snooze_1h' | 'snooze_2h' | 'snooze_1d' | 'complete';
+    nextTriggerMs: number;
+  }): Promise<void> {
+    const exists = this.reminders().some((r) => r.id === event.reminderId);
+    if (!exists) {
+      return;
+    }
+    if (event.action === 'complete') {
+      await this.completeReminder(event.reminderId);
+      this.toast.success('Reminder completed', 'Updated from notification.');
+      return;
+    }
+    const mode =
+      event.action === 'snooze_2h' ? '2h' : event.action === 'snooze_1d' ? '1d' : '1h';
+    await this.snoozeReminder(event.reminderId, mode, event.nextTriggerMs);
+    const label = mode === '2h' ? '+2 hours' : mode === '1d' ? '+1 day' : '+1 hour';
+    this.toast.info(`Reminder snoozed ${label}`, 'Synced from notification.');
   }
 
   async completeReminder(id: string): Promise<void> {

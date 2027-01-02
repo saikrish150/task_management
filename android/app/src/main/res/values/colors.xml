@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sb_notif_title">#141210</color>
+    <color name="sb_notif_body">#57524C</color>
+    <color name="sb_notif_btn_bg">#EFE9D8</color>
+    <color name="sb_notif_btn_stroke">#D4C396</color>
+    <color name="sb_notif_btn_text">#6E4E07</color>
+    <color name="sb_notif_done_bg">#C9A86A</color>
+    <color name="sb_notif_done_text">#11110F</color>
+</resources>

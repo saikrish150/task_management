@@ -106,9 +106,9 @@ type ReminderTab = 'all' | 'today' | 'upcoming' | 'overdue' | 'completed';
                   </small>
                   @if (r.status !== 'done') {
                     <div class="sb-row-actions">
-                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="snoozePreset(r)">
-                        <app-icon name="clock" [size]="13" /><span>Snooze</span>
-                      </button>
+                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="quickSnooze(r, '1h')">+1h</button>
+                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="quickSnooze(r, '2h')">+2h</button>
+                      <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="quickSnooze(r, '1d')">+1d</button>
                       <button type="button" class="sb-btn sb-btn--primary sb-btn--sm" (click)="complete(r)">
                         <app-icon name="check" [size]="13" /><span>Done</span>
                       </button>
@@ -260,8 +260,10 @@ export class RemindersComponent {
     { value: 'monthly', label: 'Monthly' }
   ];
 
-  readonly snoozeOptions: { value: '1h' | 'tomorrow'; label: string }[] = [
+  readonly snoozeOptions: { value: '1h' | '2h' | '1d' | 'tomorrow'; label: string }[] = [
     { value: '1h', label: '+1 hour' },
+    { value: '2h', label: '+2 hours' },
+    { value: '1d', label: '+1 day' },
     { value: 'tomorrow', label: 'Tomorrow 9 AM' }
   ];
 
@@ -275,7 +277,7 @@ export class RemindersComponent {
   ];
 
   readonly activeTab = signal<ReminderTab>('all');
-  readonly defaultSnooze = signal<'1h' | 'tomorrow'>('1h');
+  readonly defaultSnooze = signal<'1h' | '2h' | '1d' | 'tomorrow'>('1h');
   readonly modalOpen = signal(false);
   readonly editingId = signal<string | null>(null);
   readonly submitted = signal(false);
@@ -367,9 +369,10 @@ export class RemindersComponent {
     this.form.controls.remind_at.setValue(toLocalDateTimeInput(target.toISOString()));
   }
 
-  async snoozePreset(r: Reminder): Promise<void> {
-    await this.store.snoozeReminder(r.id, this.defaultSnooze());
-    this.toast.info(this.defaultSnooze() === '1h' ? 'Snoozed +1 hour' : 'Snoozed to tomorrow 9 AM');
+  async quickSnooze(r: Reminder, mode: '1h' | '2h' | '1d' | 'tomorrow'): Promise<void> {
+    await this.store.snoozeReminder(r.id, mode);
+    const label = mode === '2h' ? '+2 hours' : mode === '1d' ? '+1 day' : mode === 'tomorrow' ? 'tomorrow 9 AM' : '+1 hour';
+    this.toast.info(`Snoozed ${label}`, r.title);
   }
 
   async askPermission(): Promise<void> {

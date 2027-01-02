@@ -1,15 +1,36 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Reminder } from '../models/domain.model';
 import { ToastService } from './toast.service';
 import { hashToNotificationId } from '../utils/date.util';
 
 export type NotificationPermissionState = 'granted' | 'denied' | 'default' | 'unsupported';
+export type NativeReminderActionType = 'snooze_1h' | 'snooze_2h' | 'snooze_1d' | 'complete';
+
+export interface NativeReminderActionEvent {
+  reminderId: string;
+  action: NativeReminderActionType;
+  nextTriggerMs: number;
+  timestampMs?: number;
+}
+
+interface SecondBrainNotificationsPlugin {
+  schedule(opts: { id: number; reminderId: string; title: string; body: string; triggerAtMs: number }): Promise<void>;
+  cancel(opts: { id: number }): Promise<void>;
+  showNow(opts: { id: number; reminderId: string; title: string; body: string }): Promise<void>;
+  consumePendingActions(): Promise<{ actions: NativeReminderActionEvent[] }>;
+  addListener(
+    eventName: 'reminderAction',
+    listenerFunc: (event: NativeReminderActionEvent) => void
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
+const SecondBrainNotifications = registerPlugin<SecondBrainNotificationsPlugin>('SecondBrainNotifications');
 
 /**
  * Manages in-app reminder polling, Web Notifications API alerts, and native
- * Android local notifications via Capacitor Local Notifications plugin.
+ * Android local notifications with inline +1h / +2h / +1d / Done actions.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
@@ -17,9 +38,49 @@ export class NotificationService {
   private readonly firedReminderIds = new Set<string>();
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private getRemindersFn: (() => Reminder[]) | null = null;
+  private actionHandler: ((event: NativeReminderActionEvent) => Promise<void> | void) | null = null;
+  private nativeListenersWired = false;
 
   readonly isNative = Capacitor.isNativePlatform();
   readonly permission = signal<NotificationPermissionState>(this.readInitialPermission());
+
+  setActionHandler(handler: (event: NativeReminderActionEvent) => Promise<void> | void): void {
+    this.actionHandler = handler;
+    if (this.isNative && !this.nativeListenersWired) {
+      this.nativeListenersWired = true;
+      void SecondBrainNotifications.addListener('reminderAction', (event) => {
+        void this.dispatchAction(event);
+      }).catch(() => {});
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) {
+            void this.drainPendingNativeActions();
+          }
+        });
+      }
+    }
+  }
+
+  async drainPendingNativeActions(): Promise<void> {
+    if (!this.isNative || !this.actionHandler) {
+      return;
+    }
+    try {
+      const res = await SecondBrainNotifications.consumePendingActions();
+      for (const act of res.actions ?? []) {
+        await this.dispatchAction(act);
+      }
+    } catch {
+      // Ignore if custom plugin is unavailable in browser previews
+    }
+  }
+
+  private async dispatchAction(event: NativeReminderActionEvent): Promise<void> {
+    if (!this.actionHandler || !event?.reminderId || !event?.action) {
+      return;
+    }
+    await this.actionHandler(event);
+  }
 
   async requestPermission(): Promise<NotificationPermissionState> {
     if (this.isNative) {
@@ -128,15 +189,12 @@ export class NotificationService {
       if (perm !== 'granted') {
         return;
       }
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            id: hashToNotificationId(reminder.id),
-            title: reminder.title,
-            body: reminder.note || 'Second Brain reminder is due.',
-            schedule: { at, allowWhileIdle: true }
-          }
-        ]
+      await SecondBrainNotifications.schedule({
+        id: hashToNotificationId(reminder.id),
+        reminderId: reminder.id,
+        title: reminder.title,
+        body: reminder.note || 'Second Brain reminder is due.',
+        triggerAtMs: at.getTime()
       });
     } catch {
       // Ignore native scheduling errors in unsupported WebView environments
@@ -147,13 +205,33 @@ export class NotificationService {
     if (!this.isNative) {
       return;
     }
+    const id = hashToNotificationId(reminderId);
     try {
-      await LocalNotifications.cancel({
-        notifications: [{ id: hashToNotificationId(reminderId) }]
-      });
+      await SecondBrainNotifications.cancel({ id });
     } catch {
       // Ignore cancellation errors
     }
+    try {
+      await LocalNotifications.cancel({ notifications: [{ id }] });
+    } catch {
+      // Clean up legacy plugin alarms if present
+    }
+  }
+
+  async showTestNativeReminder(reminder: Reminder): Promise<void> {
+    if (!this.isNative) {
+      return;
+    }
+    const perm = await this.refreshPermission();
+    if (perm !== 'granted') {
+      await this.requestPermission();
+    }
+    await SecondBrainNotifications.showNow({
+      id: hashToNotificationId(reminder.id),
+      reminderId: reminder.id,
+      title: reminder.title,
+      body: reminder.note || 'Tap +1h, +2h, +1d, or Done.'
+    });
   }
 
   async syncAllNativeReminders(reminders: Reminder[]): Promise<void> {

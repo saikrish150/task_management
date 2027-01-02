@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
-import { SubGoal, Task, TaskPriority } from '../../core/models/domain.model';
+import { RepeatRule, SubGoal, Task, TaskPriority } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { ToastService } from '../../core/services/toast.service';
-import { formatShortDate, isOverdueDate } from '../../core/utils/date.util';
+import { formatDateTime, formatShortDate, isOverdueDate, toLocalDateTimeInput } from '../../core/utils/date.util';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { SkeletonLoaderComponent } from '../../shared/components/skeleton-loader/skeleton-loader.component';
@@ -166,10 +167,19 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
                     <p class="sb-muted subgoal-tasks__empty">No tasks in this sub-goal yet. Click "Add Task" above.</p>
                   } @else {
                     @for (task of sTasks; track task.id; let idx = $index) {
-                      <div class="task-row" cdkDrag>
+                      @let overdue = isOverdue(task.due_date, task.status, task.due_time);
+                      <div
+                        class="task-row"
+                        [class.sb-prio-high]="task.status !== 'done' && task.priority === 'high'"
+                        [class.sb-prio-medium]="task.status !== 'done' && task.priority === 'medium'"
+                        [class.sb-prio-low]="task.status !== 'done' && task.priority === 'low'"
+                        [class.sb-row-overdue]="overdue"
+                        cdkDrag
+                      >
                         <button
                           type="button"
                           class="sb-check"
+                          [class.sb-check--overdue]="overdue"
                           [class.sb-check--done]="task.status === 'done'"
                           [attr.aria-label]="task.status === 'done' ? 'Mark incomplete' : 'Mark complete'"
                           (click)="store.toggleTaskDone(task.id)"
@@ -186,13 +196,13 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
                             <span
                               class="sb-badge"
                               [class.sb-badge--danger]="task.priority === 'high'"
-                              [class.sb-badge--warning]="task.priority === 'medium'"
-                              [class.sb-badge--neutral]="task.priority === 'low'"
+                              [class.sb-badge--accent]="task.priority === 'medium'"
+                              [class.sb-badge--low]="task.priority === 'low'"
                             >
                               {{ task.priority }}
                             </span>
                             @if (task.due_date) {
-                              <span class="sb-muted" [class.sb-overdue]="isOverdue(task.due_date, task.status)">
+                              <span class="sb-muted" [class.sb-overdue]="isOverdue(task.due_date, task.status, task.due_time)">
                                 {{ formatDate(task.due_date) }}
                               </span>
                             }
@@ -294,6 +304,38 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
               <div class="sb-field">
                 <label for="gt-due" class="sb-label">Due date</label>
                 <input id="gt-due" type="date" formControlName="due_date" class="sb-input" />
+              </div>
+              <div class="sb-field">
+                <label for="gt-time" class="sb-label">Due time</label>
+                <input id="gt-time" type="time" formControlName="due_time" class="sb-input" />
+              </div>
+              <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="taskReminderEnabled()">
+                <button type="button" class="sb-toggle-card__head" (click)="toggleTaskReminder()">
+                  <app-icon name="bell" [size]="16" class="sb-toggle-card__icon" />
+                  <div class="sb-toggle-card__title" style="display:flex;flex-direction:column;">
+                    <span>Add Reminder</span>
+                    <small style="font-weight:400;color:var(--text-muted);font-size:0.7rem">{{ taskReminderHint() }}</small>
+                  </div>
+                  <span class="sb-switch" [class.sb-switch--on]="taskReminderEnabled()" aria-hidden="true"></span>
+                </button>
+                @if (taskReminderEnabled()) {
+                  <div class="sb-toggle-card__body">
+                    <div class="sb-preset-chips" style="margin-top:0">
+                      @if (taskForm.controls.due_date.value) {
+                        <button type="button" class="sb-choice-chip sb-choice-chip--sm" [class.sb-choice-chip--active]="taskReminderUsesDue()" (click)="setTaskReminderPreset('due')">At due time</button>
+                      }
+                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setTaskReminderPreset('1h')">In 1 hour</button>
+                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setTaskReminderPreset('tonight')">Tonight 8 PM</button>
+                      <button type="button" class="sb-choice-chip sb-choice-chip--sm" (click)="setTaskReminderPreset('tomorrow')">Tomorrow 9 AM</button>
+                    </div>
+                    <input type="datetime-local" class="sb-input" aria-label="Task reminder time" [value]="taskReminderAt()" (input)="onTaskReminderAtInput($event)" />
+                    <div class="sb-step-track" role="radiogroup" aria-label="Reminder repeat">
+                      @for (rep of repeatOptions; track rep.value) {
+                        <button type="button" class="sb-step-pill" [class.sb-step-pill--active]="taskReminderRepeat() === rep.value" (click)="taskReminderRepeat.set(rep.value)">{{ rep.label }}</button>
+                      }
+                    </div>
+                  </div>
+                }
               </div>
               <div class="sb-modal__actions sb-form-grid__full">
                 <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="taskModalOpen.set(false)">Cancel</button>
@@ -434,6 +476,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
 export class GoalDetailComponent {
   readonly id = input.required<string>();
   readonly store = inject(SecondBrainStore);
+  private readonly notifications = inject(NotificationService);
   private readonly confirm = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
@@ -455,6 +498,25 @@ export class GoalDetailComponent {
   readonly taskModalOpen = signal(false);
   readonly targetSubGoalId = signal<string | null>(null);
   readonly taskSubmitted = signal(false);
+  readonly taskReminderEnabled = signal(false);
+  readonly taskReminderUsesDue = signal(true);
+  readonly taskReminderAt = signal('');
+  readonly taskReminderRepeat = signal<RepeatRule>('none');
+  readonly taskReminderHint = computed(() => {
+    if (!this.taskReminderEnabled()) {
+      return this.taskForm.controls.due_date.value ? 'Notify on due date & time' : 'Alert with +1h / +2h / +1d / Done';
+    }
+    const at = this.taskReminderAt();
+    if (!at) return 'Pick a reminder date & time';
+    const d = new Date(at);
+    return Number.isNaN(d.getTime()) ? 'Pick a valid date & time' : `Alert at ${formatDateTime(d.toISOString())}`;
+  });
+  readonly repeatOptions: { value: RepeatRule; label: string }[] = [
+    { value: 'none', label: 'Once' },
+    { value: 'daily', label: 'Daily' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' }
+  ];
 
   readonly subGoalForm = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(2)]],
@@ -465,11 +527,28 @@ export class GoalDetailComponent {
   readonly taskForm = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(2)]],
     priority: ['medium' as TaskPriority],
-    due_date: ['']
+    due_date: [''],
+    due_time: ['']
   });
 
   formatDate = formatShortDate;
   isOverdue = isOverdueDate;
+
+  constructor() {
+    this.taskForm.controls.due_date.valueChanges.subscribe(() => this.syncTaskReminderToDueIfAuto());
+    this.taskForm.controls.due_time.valueChanges.subscribe(() => this.syncTaskReminderToDueIfAuto());
+  }
+
+  private syncTaskReminderToDueIfAuto(): void {
+    if (this.taskReminderEnabled() && this.taskReminderUsesDue() && this.taskForm.controls.due_date.value) {
+      this.setTaskReminderPreset('due');
+    }
+  }
+
+  onTaskReminderAtInput(event: Event): void {
+    this.taskReminderUsesDue.set(false);
+    this.taskReminderAt.set(this.val(event));
+  }
 
   tasksFor(subGoalId: string): Task[] {
     return this.store
@@ -556,10 +635,57 @@ export class GoalDetailComponent {
     this.toast.info('Task deleted', task.title);
   }
 
+  val(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+
+  toggleTaskReminder(): void {
+    const next = !this.taskReminderEnabled();
+    this.taskReminderEnabled.set(next);
+    if (next) {
+      if (this.taskForm.controls.due_date.value) {
+        this.setTaskReminderPreset('due');
+      } else if (!this.taskReminderAt()) {
+        this.setTaskReminderPreset('1h');
+      }
+      if (this.notifications.permission() === 'default') {
+        void this.notifications.requestPermission();
+      }
+    }
+  }
+
+  setTaskReminderPreset(mode: 'due' | '1h' | 'tonight' | 'tomorrow'): void {
+    const target = new Date();
+    if (mode === 'due' && this.taskForm.controls.due_date.value) {
+      const time = this.taskForm.controls.due_time.value || '09:00';
+      const parsed = new Date(`${this.taskForm.controls.due_date.value}T${time}:00`);
+      if (!Number.isNaN(parsed.getTime())) {
+        this.taskReminderUsesDue.set(true);
+        this.taskReminderAt.set(toLocalDateTimeInput(parsed.toISOString()));
+        return;
+      }
+    }
+    this.taskReminderUsesDue.set(false);
+    if (mode === '1h') {
+      target.setHours(target.getHours() + 1, target.getMinutes(), 0, 0);
+    } else if (mode === 'tonight') {
+      target.setHours(20, 0, 0, 0);
+      if (target.getTime() < Date.now()) target.setDate(target.getDate() + 1);
+    } else {
+      target.setDate(target.getDate() + 1);
+      target.setHours(9, 0, 0, 0);
+    }
+    this.taskReminderAt.set(toLocalDateTimeInput(target.toISOString()));
+  }
+
   openTaskCreate(subGoalId: string): void {
     this.targetSubGoalId.set(subGoalId);
     this.taskSubmitted.set(false);
-    this.taskForm.reset({ title: '', priority: 'medium', due_date: '' });
+    this.taskReminderEnabled.set(false);
+    this.taskReminderUsesDue.set(true);
+    this.taskReminderAt.set('');
+    this.taskReminderRepeat.set('none');
+    this.taskForm.reset({ title: '', priority: 'medium', due_date: '', due_time: '' });
     this.taskModalOpen.set(true);
   }
 
@@ -570,7 +696,7 @@ export class GoalDetailComponent {
       return;
     }
     const raw = this.taskForm.getRawValue();
-    await this.store.createTask({
+    const created = await this.store.createTask({
       sub_goal_id: subId,
       project_id: null,
       area_id: this.goal()?.area_id ?? null,
@@ -579,10 +705,24 @@ export class GoalDetailComponent {
       status: 'planned',
       priority: raw.priority,
       due_date: raw.due_date || null,
-      due_time: null
+      due_time: raw.due_time || null
     });
+    if (this.taskReminderEnabled() && this.taskReminderAt()) {
+      const remindDate = new Date(this.taskReminderAt());
+      if (!Number.isNaN(remindDate.getTime())) {
+        await this.store.createReminder({
+          title: raw.title.trim(),
+          note: 'Sub-goal task reminder',
+          remind_at: remindDate.toISOString(),
+          repeat_rule: this.taskReminderRepeat(),
+          status: 'pending',
+          entity_type: 'task',
+          entity_id: created.task.id
+        });
+      }
+    }
     this.taskModalOpen.set(false);
-    this.toast.success('Task added', raw.title.trim());
+    this.toast.success('Task added', this.taskReminderEnabled() ? `${raw.title.trim()} · Reminder set` : raw.title.trim());
   }
 
   async onDropTask(subGoalId: string, tasks: Task[], event: CdkDragDrop<Task[]>): Promise<void> {

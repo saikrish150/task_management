@@ -7,7 +7,7 @@ import { LayoutService } from './core/services/layout.service';
 import { AuthService } from './core/services/auth.service';
 import { SecondBrainStore } from './core/services/data-store.service';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
-import { addDays, hashToNotificationId, isOverdueDate, makeId, toIsoDate } from './core/utils/date.util';
+import { addDays, hashToNotificationId, isInCurrentMonth, isInCurrentWeek, isOverdueDate, makeId, toIsoDate } from './core/utils/date.util';
 import { LoginComponent } from './features/auth/login/login.component';
 import { SignupComponent } from './features/auth/signup/signup.component';
 import { JobsComponent } from './features/jobs/jobs.component';
@@ -16,6 +16,7 @@ import { ReviewComponent } from './features/review/review.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { GoalsComponent } from './features/goals/goals.component';
 import { HabitsComponent } from './features/habits/habits.component';
+import { GoalDetailComponent } from './features/goals/goal-detail.component';
 import { TasksComponent } from './features/tasks/tasks.component';
 import { cloneDrawingDoc } from './features/notes/drawing-canvas.component';
 import { ConfirmDialogService } from './core/services/confirm-dialog.service';
@@ -199,6 +200,8 @@ describe('Second Brain — Full Functional Test Suite', () => {
     const yesterday = addDays(toIsoDate(), -1);
     expect(isOverdueDate(yesterday, 'planned')).toBeTrue();
     expect(isOverdueDate(yesterday, 'done')).toBeFalse();
+    expect(isOverdueDate(toIsoDate(), 'planned', '00:00')).toBeTrue();
+    expect(isOverdueDate(toIsoDate(), 'planned', '23:59')).toBeFalse();
     expect(hashToNotificationId('abc-123')).toBe(hashToNotificationId('abc-123'));
     expect(hashToNotificationId('abc-123')).toBeGreaterThanOrEqual(0);
     expect(makeId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
@@ -232,8 +235,54 @@ describe('Second Brain — Full Functional Test Suite', () => {
     const firstMs = new Date(store.reminders().find((x) => x.id === r.id)!.snoozed_until!).getTime();
     await store.snoozeReminder(r.id, '1h');
     const secondMs = new Date(store.reminders().find((x) => x.id === r.id)!.snoozed_until!).getTime();
+    await store.snoozeReminder(r.id, '2h');
+    const thirdMs = new Date(store.reminders().find((x) => x.id === r.id)!.snoozed_until!).getTime();
+    await store.snoozeReminder(r.id, '1d');
+    const fourthMs = new Date(store.reminders().find((x) => x.id === r.id)!.snoozed_until!).getTime();
 
     expect(Math.round((secondMs - firstMs) / 60000)).toBe(60);
+    expect(Math.round((thirdMs - secondMs) / 60000)).toBe(120);
+    expect(Math.round((fourthMs - thirdMs) / 60000)).toBe(1440);
+  });
+
+  it('TasksComponent supports Kanban board view and This Week / This Month filters', async () => {
+    const { store } = enableIsolatedStoreMode();
+    store.loaded.set(true);
+    const today = toIsoDate();
+    const startOfWeek = getStartOfWeek();
+    const inWeekDate = addDays(startOfWeek, 2);
+    const nextMonthDate = toIsoDate(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 15));
+
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Week task', description: '', status: 'in_progress', priority: 'high', due_date: inWeekDate, due_time: null });
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Later month task', description: '', status: 'planned', priority: 'low', due_date: nextMonthDate, due_time: null });
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Today overdue check', description: '', status: 'inbox', priority: 'medium', due_date: addDays(today, -1), due_time: null });
+
+    expect(isInCurrentWeek(inWeekDate, 'planned')).toBeTrue();
+    expect(isInCurrentMonth(nextMonthDate, 'planned')).toBeFalse();
+
+    const fix = TestBed.createComponent(TasksComponent);
+    fix.detectChanges();
+
+    fix.componentInstance.activeView.set('week');
+    fix.detectChanges();
+    expect(fix.componentInstance.filteredTasks().some((t) => t.title === 'Week task')).toBeTrue();
+    expect(fix.componentInstance.filteredTasks().some((t) => t.title === 'Later month task')).toBeFalse();
+
+    fix.componentInstance.activeView.set('month');
+    fix.detectChanges();
+    expect(fix.componentInstance.filteredTasks().some((t) => t.title === 'Later month task')).toBeFalse();
+
+    expect(fix.componentInstance.statusOptions.map((s) => s.label)).toEqual(['Inbox', 'Todo', 'Done']);
+    fix.componentInstance.activeView.set('all');
+    fix.componentInstance.displayMode.set('board');
+    fix.detectChanges();
+    const text = fix.nativeElement.textContent as string;
+    expect(text).toContain('Todo');
+    expect(text).toContain('Week task');
+    expect(fix.componentInstance.tasksInColumn('planned').some((t) => t.title === 'Week task')).toBeTrue();
+    expect(fix.nativeElement.querySelector('.sb-task-kcard.sb-prio-high')).toBeTruthy();
+    expect(fix.nativeElement.querySelector('.sb-task-kcard.sb-prio-low')).toBeTruthy();
+    expect(fix.nativeElement.querySelector('.sb-task-kcard.sb-row-overdue')).toBeTruthy();
   });
 
   it('JobsComponent validates job_url format and allows empty or http/https URLs', () => {
@@ -253,12 +302,66 @@ describe('Second Brain — Full Functional Test Suite', () => {
     expect(form.controls.job_url.valid).toBeTrue();
   });
 
-  it('CalendarComponent shows inline validation on empty quick-add submit', async () => {
+  it('CalendarComponent shows inline validation on empty quick-add submit and supports optional reminder', async () => {
+    const { store } = enableIsolatedStoreMode();
     const fix = TestBed.createComponent(CalendarComponent);
     fix.detectChanges();
     fix.componentInstance.quickTitle.set('   ');
     await fix.componentInstance.addQuickTask();
     expect(fix.componentInstance.quickError()).toBe('Enter a task title before adding.');
+
+    fix.componentInstance.quickTitle.set('Call recruiter');
+    fix.componentInstance.quickReminderEnabled.set(true);
+    fix.componentInstance.quickReminderTime.set('15:30');
+    await fix.componentInstance.addQuickTask();
+    const created = store.tasks().find((t) => t.title === 'Call recruiter');
+    expect(created).toBeTruthy();
+    expect(store.reminders().some((r) => r.entity_type === 'task' && r.entity_id === created!.id)).toBeTrue();
+  });
+
+  it('GoalDetailComponent adds a linked reminder when creating a sub-goal task with Reminder enabled', async () => {
+    const { store } = enableIsolatedStoreMode();
+    store.loaded.set(true);
+    const goal = await store.createGoal({ area_id: null, title: 'Ship App', description: '', due_date: null, status: 'active' });
+    const sub = await store.createSubGoal({ goal_id: goal.id, title: 'Polish', description: '', due_date: null, status: 'active' });
+
+    const fix = TestBed.createComponent(GoalDetailComponent);
+    fix.componentRef.setInput('id', goal.id);
+    fix.detectChanges();
+    fix.componentInstance.openTaskCreate(sub.id);
+    fix.componentInstance.taskForm.patchValue({ title: 'Test notifications', priority: 'high', due_date: toIsoDate(), due_time: '11:00' });
+    fix.componentInstance.toggleTaskReminder();
+    await fix.componentInstance.saveTask();
+
+    const task = store.tasks().find((t) => t.title === 'Test notifications');
+    expect(task).toBeTruthy();
+    const goalRem = store.reminders().find((r) => r.entity_type === 'task' && r.entity_id === task!.id);
+    expect(goalRem).toBeTruthy();
+    const expectedGoalMs = new Date(`${toIsoDate()}T11:00:00`).getTime();
+    expect(new Date(goalRem!.remind_at).getTime()).toBe(expectedGoalMs);
+  });
+
+  it('TasksComponent syncs reminder time automatically to due date and time when Notify is enabled', async () => {
+    const { store } = enableIsolatedStoreMode();
+    store.loaded.set(true);
+
+    const fix = TestBed.createComponent(TasksComponent);
+    fix.detectChanges();
+    fix.componentInstance.openCreate();
+    const tomorrow = addDays(toIsoDate(), 1);
+    fix.componentInstance.form.patchValue({ title: 'Demo pitch', due_date: tomorrow, due_time: '14:30' });
+    fix.componentInstance.toggleReminderSection();
+    expect(fix.componentInstance.reminderAt()).toBe(`${tomorrow}T14:30`);
+
+    // Updating due time while auto-synced updates reminder time automatically
+    fix.componentInstance.form.patchValue({ due_time: '16:45' });
+    expect(fix.componentInstance.reminderAt()).toBe(`${tomorrow}T16:45`);
+
+    await fix.componentInstance.saveTask();
+    const created = store.tasks().find((t) => t.title === 'Demo pitch');
+    const rem = store.reminders().find((r) => r.entity_type === 'task' && r.entity_id === created!.id);
+    expect(rem).toBeTruthy();
+    expect(new Date(rem!.remind_at).getTime()).toBe(new Date(`${tomorrow}T16:45:00`).getTime());
   });
 
   it('ReviewComponent restores saved review for the current week on load', async () => {

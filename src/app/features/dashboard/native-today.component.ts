@@ -116,8 +116,14 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
               <div class="m-list-card" style="margin-bottom: 10px">
                 @for (t of sec.tasks.slice(0, 6); track t.id) {
                   @let bc = store.getTaskBreadcrumb(t);
-                  @let overdue = isOverdue(t.due_date, t.status);
-                  <div class="m-row" [class.sb-row-overdue]="overdue">
+                  @let overdue = isOverdue(t.due_date, t.status, t.due_time);
+                  <div
+                    class="m-row"
+                    [class.sb-prio-high]="t.status !== 'done' && t.priority === 'high'"
+                    [class.sb-prio-medium]="t.status !== 'done' && t.priority === 'medium'"
+                    [class.sb-prio-low]="t.status !== 'done' && t.priority === 'low'"
+                    [class.sb-row-overdue]="overdue"
+                  >
                     <button
                       type="button"
                       class="sb-check"
@@ -142,7 +148,7 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                         class="m-row__dot"
                         [class.m-row__dot--red]="overdue || t.priority === 'high'"
                         [class.m-row__dot--gold]="!overdue && t.priority === 'medium'"
-                        [class.m-row__dot--muted]="!overdue && t.priority === 'low'"
+                        [class.m-row__dot--low]="!overdue && t.priority === 'low'"
                       ></span>
                     </div>
                   </div>
@@ -365,7 +371,9 @@ export class NativeTodayComponent {
   );
 
   readonly todayTasksList = computed(() =>
-    this.store.tasks().filter((t) => t.due_date === this.todayIso && t.status !== 'done')
+    this.store
+      .tasks()
+      .filter((t) => t.due_date === this.todayIso && t.status !== 'done' && !isOverdueDate(t.due_date, t.status, t.due_time))
   );
   readonly upcomingAndInboxTasks = computed(() =>
     this.store
@@ -376,7 +384,7 @@ export class NativeTodayComponent {
   readonly overdueTasks = computed(() =>
     this.store
       .tasks()
-      .filter((t) => isOverdueDate(t.due_date, t.status))
+      .filter((t) => isOverdueDate(t.due_date, t.status, t.due_time))
       .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
   );
   readonly openTasksTotal = computed(

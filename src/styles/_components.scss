@@ -169,6 +169,12 @@
     color: var(--text-secondary);
     border: 1px solid var(--border-hairline);
   }
+
+  &--low {
+    background-color: var(--low-soft);
+    color: var(--low);
+    border: 1px solid rgba(108, 155, 181, 0.34);
+  }
 }
 
 // Form controls (12px radius, #0D0D0D input bg in dark mode)
@@ -497,6 +503,9 @@
 }
 
 .sb-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 6px 12px;
   border-radius: var(--radius-xs);
   font-size: 0.8125rem;
@@ -572,7 +581,18 @@
 
   &--high { background: var(--red); }
   &--medium { background: var(--gold-champagne); }
-  &--low { background: var(--text-muted); }
+  &--low { background: var(--low); }
+}
+
+// Task priority left-stripe color coding (subtle, instant scan across list/board/home)
+.sb-prio-high {
+  border-left: 3px solid var(--red) !important;
+}
+.sb-prio-medium {
+  border-left: 3px solid var(--gold-champagne) !important;
+}
+.sb-prio-low {
+  border-left: 3px solid var(--low) !important;
 }
 
 .sb-breadcrumb {
@@ -779,6 +799,7 @@
 .m-row__dot { width: 7px; height: 7px; border-radius: 50%; margin-left: 8px; }
 .m-row__dot--gold { background: var(--gold-metallic); }
 .m-row__dot--red { background: var(--red); }
+.m-row__dot--low { background: var(--low); }
 .m-row__dot--muted { background: var(--text-muted); opacity: 0.55; }
 
 .m-icon-tile {
@@ -1006,12 +1027,13 @@
 .sb-priority-card__title { font-size: 0.82rem; font-weight: 600; color: var(--text-primary); }
 .sb-priority-card__hint { font-size: 0.68rem; color: var(--text-muted); margin-top: 1px; }
 .sb-priority-card--low.sb-priority-card--active {
-  border-color: var(--text-secondary);
-  background: rgba(168, 162, 158, 0.1);
+  border-color: var(--low);
+  background: var(--low-soft);
 }
 .sb-priority-card--low.sb-priority-card--active .sb-priority-card__check {
-  background: var(--text-secondary);
-  border-color: var(--text-secondary);
+  background: var(--low);
+  border-color: var(--low);
+  color: #0b0a08;
 }
 .sb-priority-card--medium.sb-priority-card--active {
   border-color: var(--gold-champagne);
@@ -1662,11 +1684,152 @@
   border-color: var(--danger-border);
   color: var(--red);
 }
+@keyframes sb-overdue-blink {
+  0%, 100% {
+    background-color: rgba(229, 72, 77, 0.08);
+    border-color: rgba(229, 72, 77, 0.36);
+    box-shadow: 0 0 0 0 rgba(229, 72, 77, 0);
+  }
+  50% {
+    background-color: rgba(229, 72, 77, 0.22);
+    border-color: rgba(255, 86, 92, 0.92);
+    box-shadow: 0 0 0 1px rgba(229, 72, 77, 0.38);
+  }
+}
+@keyframes sb-overdue-text-blink {
+  0%, 100% { color: #e5484d; opacity: 1; }
+  50% { color: #ff6b70; opacity: 0.58; }
+}
 .sb-row-overdue {
   background: var(--danger-card-bg) !important;
   border-color: var(--danger-border) !important;
+  animation: sb-overdue-blink 1.25s ease-in-out infinite;
 }
-.sb-check--overdue { border-color: var(--red); }
+.sb-row-overdue .sb-overdue,
+.sb-group-bar__left--overdue {
+  animation: sb-overdue-text-blink 1.25s ease-in-out infinite;
+}
+.sb-check--overdue {
+  border-color: var(--red);
+  animation: sb-overdue-text-blink 1.25s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-row-overdue,
+  .sb-row-overdue .sb-overdue,
+  .sb-group-bar__left--overdue,
+  .sb-check--overdue {
+    animation: none;
+  }
+}
+
+// Tasks Kanban Board (3 columns: Inbox, Todo, Done — WebView 83 safe margins)
+.sb-task-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(240px, 1fr));
+  grid-gap: var(--space-3);
+  gap: var(--space-3);
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+  -webkit-overflow-scrolling: touch;
+}
+.sb-task-col {
+  padding: var(--space-3);
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+.sb-task-col__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.sb-task-col__title {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.sb-task-col__title .sb-badge { margin-left: 7px; }
+.sb-task-col__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 7px;
+  background: var(--text-muted);
+  display: inline-block;
+}
+.sb-task-col__dot--planned { background: var(--gold-champagne); }
+.sb-task-col__dot--in_progress { background: var(--gold-bright); }
+.sb-task-col__dot--done { background: var(--success-dot); }
+.sb-task-col__items {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+}
+.sb-task-col__items > * + * { margin-top: 8px; }
+.sb-task-col__empty {
+  padding: 18px 10px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-hairline);
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.sb-task-kcard {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  cursor: grab;
+  transition: border-color var(--transition-fast);
+}
+.sb-task-kcard:hover { border-color: var(--border-strong); }
+.sb-task-kcard:active { cursor: grabbing; }
+.sb-task-kcard__top {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+.sb-task-kcard__top .sb-check { margin-right: 8px; margin-top: 1px; }
+.sb-task-kcard__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.sb-task-kcard__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sb-task-kcard__meta > * { margin: 0 5px 4px 0; }
+.sb-task-kcard__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+.cdk-drag-preview.sb-task-kcard {
+  box-shadow: var(--shadow-lg);
+  border-color: var(--gold-champagne);
+  background: var(--bg-glass);
+}
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
 .sb-overdue-box {
   background: var(--danger-card-bg);
   border: 1px solid var(--danger-border);
