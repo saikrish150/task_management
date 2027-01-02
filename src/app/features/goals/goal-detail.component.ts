@@ -210,6 +210,26 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
                               </span>
                             }
                           </div>
+                          @if (checklistFor(task.id); as subs) {
+                            @if (subs.length > 0) {
+                              <div class="sb-inline-subs">
+                                @for (c of subs; track c.id) {
+                                  <div class="sb-inline-sub">
+                                    <button
+                                      type="button"
+                                      class="sb-inline-sub__check"
+                                      [class.sb-inline-sub__check--done]="c.is_completed"
+                                      [attr.aria-label]="c.is_completed ? 'Mark subtask incomplete' : 'Mark subtask complete'"
+                                      (click)="store.toggleChecklistItem(c.id)"
+                                    >
+                                      @if (c.is_completed) { <app-icon name="check" [size]="9" [strokeWidth]="3" /> }
+                                    </button>
+                                    <span class="sb-inline-sub__text" [class.sb-done-text]="c.is_completed">{{ c.title }}</span>
+                                  </div>
+                                }
+                              </div>
+                            }
+                          }
                         </div>
 
                         <div class="sb-row-actions">
@@ -551,6 +571,10 @@ export class GoalDetailComponent {
   onTaskReminderAtInput(event: Event): void {
     this.taskReminderUsesDue.set(false);
     this.taskReminderAt.set(this.val(event));
+  }
+
+  checklistFor(taskId: string) {
+    return this.store.checklistItems().filter((c) => c.task_id === taskId).sort((a, b) => a.sort_order - b.sort_order);
   }
 
   tasksFor(subGoalId: string): Task[] {

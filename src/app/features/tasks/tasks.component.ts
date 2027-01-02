@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
-import { Note, Reminder, RepeatRule, Task, TaskPriority, TaskStatus } from '../../core/models/domain.model';
+import { DrawingDocument, Note, NoteType, Reminder, RepeatRule, Task, TaskPriority, TaskStatus } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { LayoutService } from '../../core/services/layout.service';
@@ -24,6 +24,16 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
+import { DrawingCanvasComponent } from '../notes/drawing-canvas.component';
+
+interface DraftTaskNote {
+  title: string;
+  content: string;
+  tags: string[];
+  note_type: NoteType;
+  drawing_data: DrawingDocument | null;
+  drawing_thumbnail: string | null;
+}
 
 type TaskViewTab = 'today' | 'week' | 'month' | 'upcoming' | 'overdue' | 'inbox' | 'all' | 'completed';
 type TaskDisplayMode = 'list' | 'board';
@@ -32,7 +42,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
 @Component({
   selector: 'app-tasks',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, CdkDropList, CdkDrag, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent],
+  imports: [ReactiveFormsModule, RouterLink, CdkDropList, CdkDrag, PageHeaderComponent, EmptyStateComponent, AppIconComponent, ProgressRingComponent, DrawingCanvasComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page-header
@@ -204,6 +214,24 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                             <span class="home-mini-badge tabular-nums"><app-icon name="file-text" [size]="11" />{{ linkedNoteCount }}</span>
                           }
                         </div>
+                        @if (checklist.length > 0) {
+                          <div class="sb-inline-subs" style="margin-top:4px;margin-bottom:6px">
+                            @for (sub of checklist; track sub.id) {
+                              <div class="sb-inline-sub">
+                                <button
+                                  type="button"
+                                  class="sb-inline-sub__check"
+                                  [class.sb-inline-sub__check--done]="sub.is_completed"
+                                  [attr.aria-label]="sub.is_completed ? 'Mark subtask incomplete' : 'Mark subtask complete'"
+                                  (click)="store.toggleChecklistItem(sub.id)"
+                                >
+                                  @if (sub.is_completed) { <app-icon name="check" [size]="9" [strokeWidth]="3" /> }
+                                </button>
+                                <span class="sb-inline-sub__text" [class.sb-done-text]="sub.is_completed">{{ sub.title }}</span>
+                              </div>
+                            }
+                          </div>
+                        }
                         <div class="sb-task-kcard__foot">
                           <span
                             class="sb-badge"
@@ -293,6 +321,24 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                         <span class="sb-badge sb-badge--accent">{{ proj }}</span>
                       }
                     </div>
+                    @if (checklist.length > 0) {
+                      <div class="sb-inline-subs" (click)="$event.stopPropagation()">
+                        @for (sub of checklist; track sub.id) {
+                          <div class="sb-inline-sub">
+                            <button
+                              type="button"
+                              class="sb-inline-sub__check"
+                              [class.sb-inline-sub__check--done]="sub.is_completed"
+                              [attr.aria-label]="sub.is_completed ? 'Mark subtask incomplete' : 'Mark subtask complete'"
+                              (click)="store.toggleChecklistItem(sub.id)"
+                            >
+                              @if (sub.is_completed) { <app-icon name="check" [size]="9" [strokeWidth]="3" /> }
+                            </button>
+                            <span class="sb-inline-sub__text" [class.sb-done-text]="sub.is_completed">{{ sub.title }}</span>
+                          </div>
+                        }
+                      </div>
+                    }
                   </div>
 
                   <span
@@ -646,7 +692,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                       </div>
                     }
                     <div class="sb-seg-toggle">
-                      <button type="button" class="sb-seg-btn" [class.sb-seg-btn--active]="noteMode() === 'new'" (click)="noteMode.set('new')">
+                      <button type="button" class="sb-seg-btn" [class.sb-seg-btn--active]="noteMode() === 'new'" (click)="openNotePopup('write')">
                         <app-icon name="plus" [size]="14" /><span>Write New</span>
                       </button>
                       <button type="button" class="sb-seg-btn" [class.sb-seg-btn--active]="noteMode() === 'existing'" (click)="noteMode.set('existing')">
@@ -654,8 +700,27 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                       </button>
                     </div>
                     @if (noteMode() === 'new') {
-                      <input type="text" class="sb-input" placeholder="Note title (defaults to task title if blank)" [value]="newNoteTitle()" (input)="newNoteTitle.set(val($event))" />
-                      <textarea rows="3" class="sb-textarea" placeholder="Quick notes, code snippets, or interview points..." [value]="newNoteContent()" (input)="newNoteContent.set(val($event))"></textarea>
+                      @if (draftNotes().length > 0) {
+                        <div class="sb-choice-row">
+                          @for (dn of draftNotes(); track $index) {
+                            <span class="sb-linked-chip">
+                              <app-icon [name]="dn.note_type === 'drawing' ? 'pen-tool' : 'file-text'" [size]="12" />
+                              <span>{{ dn.title }}</span>
+                              <button type="button" class="sb-linked-chip__x" aria-label="Remove queued note" (click)="removeDraftNote($index)"><app-icon name="x" [size]="12" /></button>
+                            </span>
+                          }
+                        </div>
+                      }
+                      <div class="sb-row-actions">
+                        <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="openNotePopup('write')">
+                          <app-icon name="plus" [size]="13" />
+                          <span>New Note Popup</span>
+                        </button>
+                        <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="openNotePopup('draw')">
+                          <app-icon name="pen-tool" [size]="13" />
+                          <span>Draw Note</span>
+                        </button>
+                      </div>
                     } @else {
                       @if (availableNotesToLink().length === 0) {
                         <p class="sb-muted">No other notes available yet. Switch to "Write New" to create one.</p>
@@ -684,6 +749,112 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
               <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="modalOpen.set(false)">Cancel</button>
             </div>
           </form>
+        </div>
+      </div>
+    }
+
+    <!-- Stacked Full Notes Popup (opened from Add/Edit Task -> Write New) -->
+    @if (notePopupOpen()) {
+      <div class="sb-modal-backdrop sb-modal-backdrop--top" (click)="notePopupOpen.set(false)">
+        <div class="sb-modal sb-modal--wide sb-modal--scroll" role="dialog" aria-modal="true" aria-label="New task note" (click)="$event.stopPropagation()">
+          <span class="sb-modal__handle" aria-hidden="true"></span>
+          <div class="sb-modal__header">
+            <div class="sb-modal__head-left">
+              <span class="sb-modal__icon"><app-icon [name]="notePopupTab() === 'draw' ? 'pen-tool' : 'file-text'" [size]="18" /></span>
+              <div class="sb-modal__title-group">
+                <h2>New Linked Note</h2>
+                <span class="sb-modal__subtitle">Will be linked to {{ form.controls.title.value.trim() || 'this task' }}.</span>
+              </div>
+            </div>
+            <button type="button" class="sb-btn sb-btn--ghost sb-btn--icon" aria-label="Close note popup" (click)="notePopupOpen.set(false)">
+              <app-icon name="x" [size]="18" />
+            </button>
+          </div>
+
+          <div class="sb-modal__scroll-form">
+            <div class="sb-modal__scroll-body">
+              <div class="sb-form-grid">
+                <div class="sb-field sb-form-grid__full">
+                  <label for="task-popup-note-title" class="sb-label">Title</label>
+                  <input
+                    id="task-popup-note-title"
+                    type="text"
+                    class="sb-input"
+                    placeholder="e.g. Approach & Edge Cases"
+                    [value]="newNoteTitle()"
+                    (input)="newNoteTitle.set(val($event))"
+                  />
+                </div>
+
+                <div class="sb-form-grid__full">
+                  <div class="sb-seg-toggle" role="tablist" aria-label="Note mode">
+                    <button type="button" class="sb-seg-btn" [class.sb-seg-btn--active]="notePopupTab() === 'write'" (click)="notePopupTab.set('write')">
+                      <app-icon name="file-text" [size]="15" />
+                      <span>Write</span>
+                    </button>
+                    <button type="button" class="sb-seg-btn" [class.sb-seg-btn--active]="notePopupTab() === 'draw'" (click)="notePopupTab.set('draw')">
+                      <app-icon name="pen-tool" [size]="15" />
+                      <span>Draw Canvas</span>
+                    </button>
+                  </div>
+                </div>
+
+                @if (notePopupTab() === 'write') {
+                  <div class="sb-field sb-form-grid__full">
+                    <label for="task-popup-note-content" class="sb-label">Markdown / Text Content</label>
+                    <textarea
+                      id="task-popup-note-content"
+                      rows="7"
+                      class="sb-textarea"
+                      placeholder="Write notes, interview prep bullets, code snippets..."
+                      [value]="newNoteContent()"
+                      (input)="newNoteContent.set(val($event))"
+                    ></textarea>
+                  </div>
+                } @else {
+                  <div class="sb-form-grid__full">
+                    <app-drawing-canvas [initialDoc]="notePopupDoc()" (docChange)="onNotePopupDrawing($event)" />
+                  </div>
+                }
+
+                <div class="sb-field sb-form-grid__full">
+                  <label for="task-popup-tag" class="sb-label">Tags</label>
+                  <div class="checklist-add">
+                    <input
+                      id="task-popup-tag"
+                      type="text"
+                      class="sb-input"
+                      placeholder="Type a tag and press Enter..."
+                      [value]="notePopupTagDraft()"
+                      (input)="notePopupTagDraft.set(val($event))"
+                      (keydown.enter)="addNotePopupTag($event)"
+                    />
+                    <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="addNotePopupTag()">Add</button>
+                  </div>
+                  @if (notePopupTags().length > 0) {
+                    <div class="sb-tag-chips">
+                      @for (tag of notePopupTags(); track tag) {
+                        <span class="sb-tag-chip">
+                          #{{ tag }}
+                          <button type="button" [attr.aria-label]="'Remove tag ' + tag" (click)="removeNotePopupTag(tag)">
+                            <app-icon name="x" [size]="12" />
+                          </button>
+                        </span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="sb-modal__actions sb-modal__actions--stack">
+              <button type="button" class="sb-btn sb-btn--primary sb-btn--cta-full" (click)="saveNoteFromPopup()">
+                <app-icon name="check" [size]="16" />
+                <span>Save &amp; Link Note</span>
+              </button>
+              <button type="button" class="sb-btn sb-btn--ghost sb-btn--sm" (click)="notePopupOpen.set(false)">Cancel</button>
+            </div>
+          </div>
         </div>
       </div>
     }
@@ -752,7 +923,7 @@ export class TasksComponent {
   ];
 
   readonly activeView = signal<TaskViewTab>('all');
-  readonly displayMode = signal<TaskDisplayMode>('list');
+  readonly displayMode = signal<TaskDisplayMode>('board');
   readonly boardColumnIds = ['task-col-inbox', 'task-col-planned', 'task-col-done'];
   readonly searchQuery = signal('');
   readonly goalFilter = signal('');
@@ -788,6 +959,13 @@ export class TasksComponent {
   readonly newNoteTitle = signal('');
   readonly newNoteContent = signal('');
   readonly linkExistingNoteId = signal('');
+  readonly draftNotes = signal<DraftTaskNote[]>([]);
+  readonly notePopupOpen = signal(false);
+  readonly notePopupTab = signal<'write' | 'draw'>('write');
+  readonly notePopupDoc = signal<DrawingDocument | null>(null);
+  private notePopupThumbnail: string | null = null;
+  readonly notePopupTags = signal<string[]>(['task']);
+  readonly notePopupTagDraft = signal('');
 
   readonly form = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(2)]],
@@ -903,11 +1081,15 @@ export class TasksComponent {
       return true;
     });
 
-    return [...list].sort((a, b) =>
-      sort === 'priority'
-        ? PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
-        : (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31')
-    );
+    return [...list].sort((a, b) => {
+      if (sort === 'priority') {
+        const diff = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+        if (diff !== 0) return diff;
+      }
+      const aKey = `${a.due_date || '9999-12-31'}T${a.due_time || '23:59'}`;
+      const bKey = `${b.due_date || '9999-12-31'}T${b.due_time || '23:59'}`;
+      return aKey.localeCompare(bKey);
+    });
   });
 
   readonly groupedSections = computed(() => {
@@ -919,14 +1101,14 @@ export class TasksComponent {
     const today = this.todayIso;
     const overdue = list.filter((t) => isOverdueDate(t.due_date, t.status, t.due_time));
     const dueToday = list.filter((t) => t.status !== 'done' && t.due_date === today && !isOverdueDate(t.due_date, t.status, t.due_time));
-    const upcoming = list.filter((t) => t.status !== 'done' && Boolean(t.due_date && t.due_date > today));
     const backlog = list.filter((t) => t.status !== 'done' && !t.due_date);
+    const upcoming = list.filter((t) => t.status !== 'done' && Boolean(t.due_date && t.due_date > today));
     const done = list.filter((t) => t.status === 'done');
     return [
-      { id: 'today', label: 'Today', tasks: dueToday },
-      { id: 'upcoming', label: 'Upcoming', tasks: upcoming },
       { id: 'overdue', label: 'Overdue', tasks: overdue },
+      { id: 'today', label: 'Today', tasks: dueToday },
       { id: 'inbox', label: 'Inbox / Anytime', tasks: backlog },
+      { id: 'upcoming', label: 'Upcoming', tasks: upcoming },
       { id: 'done', label: 'Completed', tasks: done }
     ].filter((g) => g.tasks.length > 0);
   });
@@ -1100,7 +1282,80 @@ export class TasksComponent {
   }
 
   toggleNoteSection(): void {
-    this.noteEnabled.update((v) => !v);
+    const next = !this.noteEnabled();
+    this.noteEnabled.set(next);
+  }
+
+  openNotePopup(tab: 'write' | 'draw' = 'write'): void {
+    this.noteMode.set('new');
+    this.noteEnabled.set(true);
+    this.notePopupTab.set(tab);
+    this.newNoteTitle.set(this.form.controls.title.value.trim() ? `${this.form.controls.title.value.trim()} — Notes` : '');
+    this.newNoteContent.set('');
+    this.notePopupDoc.set(null);
+    this.notePopupThumbnail = null;
+    this.notePopupTags.set(['task']);
+    this.notePopupTagDraft.set('');
+    this.notePopupOpen.set(true);
+  }
+
+  onNotePopupDrawing(event: { doc: DrawingDocument; thumbnail: string }): void {
+    this.notePopupDoc.set(event.doc);
+    this.notePopupThumbnail = event.thumbnail;
+  }
+
+  addNotePopupTag(event?: Event): void {
+    event?.preventDefault();
+    const parts = this.notePopupTagDraft().split(',').map((t) => t.trim().toLowerCase().replace(/^#+/, '')).filter(Boolean);
+    if (parts.length === 0) return;
+    this.notePopupTags.update((curr) => Array.from(new Set([...curr, ...parts])));
+    this.notePopupTagDraft.set('');
+  }
+
+  removeNotePopupTag(tag: string): void {
+    this.notePopupTags.update((curr) => curr.filter((t) => t !== tag));
+  }
+
+  removeDraftNote(index: number): void {
+    this.draftNotes.update((list) => list.filter((_, i) => i !== index));
+  }
+
+  async saveNoteFromPopup(): Promise<void> {
+    const title = this.newNoteTitle().trim() || `${this.form.controls.title.value.trim() || 'Task'} — Notes`;
+    const content = this.newNoteContent().trim();
+    const hasDrawing = Boolean(this.notePopupDoc()?.strokes?.length || this.notePopupDoc()?.texts?.length);
+    const note_type: NoteType = hasDrawing && content ? 'mixed' : hasDrawing ? 'drawing' : 'text';
+    const notePayload: DraftTaskNote = {
+      title,
+      content,
+      tags: this.notePopupTags().length > 0 ? [...this.notePopupTags()] : ['task'],
+      note_type,
+      drawing_data: hasDrawing ? this.notePopupDoc() : null,
+      drawing_thumbnail: hasDrawing ? this.notePopupThumbnail : null
+    };
+
+    const existingTaskId = this.editingTaskId();
+    if (existingTaskId) {
+      const raw = this.form.getRawValue();
+      const subGoal = raw.sub_goal_id ? this.store.subGoals().find((sg) => sg.id === raw.sub_goal_id) : undefined;
+      await this.store.createNote({
+        ...notePayload,
+        area_id: raw.area_id || null,
+        goal_id: subGoal?.goal_id ?? null,
+        sub_goal_id: raw.sub_goal_id || null,
+        task_id: existingTaskId,
+        project_id: raw.project_id || null,
+        is_favorite: false,
+        is_archived: false
+      });
+      this.toast.success('Note created & linked', title);
+    } else {
+      this.draftNotes.update((list) => [...list, notePayload]);
+      this.toast.info('Note queued', 'Will link when task is saved.');
+    }
+    this.notePopupOpen.set(false);
+    this.newNoteTitle.set('');
+    this.newNoteContent.set('');
   }
 
   openCreate(presetStatus?: TaskStatus): void {
@@ -1119,6 +1374,8 @@ export class TasksComponent {
     this.newNoteTitle.set('');
     this.newNoteContent.set('');
     this.linkExistingNoteId.set('');
+    this.draftNotes.set([]);
+    this.notePopupOpen.set(false);
     this.form.reset({
       title: '',
       description: '',
@@ -1158,6 +1415,8 @@ export class TasksComponent {
     this.newNoteTitle.set('');
     this.newNoteContent.set('');
     this.linkExistingNoteId.set('');
+    this.draftNotes.set([]);
+    this.notePopupOpen.set(false);
     this.form.reset({
       title: task.title,
       description: task.description,
@@ -1241,11 +1500,24 @@ export class TasksComponent {
       }
     }
 
+    const subGoal = payload.sub_goal_id ? this.store.subGoals().find((sg) => sg.id === payload.sub_goal_id) : undefined;
+    for (const dn of this.draftNotes()) {
+      await this.store.createNote({
+        ...dn,
+        area_id: payload.area_id,
+        goal_id: subGoal?.goal_id ?? null,
+        sub_goal_id: payload.sub_goal_id,
+        task_id: taskId,
+        project_id: payload.project_id,
+        is_favorite: false,
+        is_archived: false
+      });
+    }
+
     if (this.noteEnabled()) {
       if (this.noteMode() === 'existing' && this.linkExistingNoteId()) {
         await this.store.updateNote(this.linkExistingNoteId(), { task_id: taskId, sub_goal_id: payload.sub_goal_id, project_id: payload.project_id, area_id: payload.area_id });
       } else if (this.noteMode() === 'new' && (this.newNoteTitle().trim() || this.newNoteContent().trim())) {
-        const subGoal = payload.sub_goal_id ? this.store.subGoals().find((sg) => sg.id === payload.sub_goal_id) : undefined;
         await this.store.createNote({
           title: this.newNoteTitle().trim() || `${payload.title} — Notes`,
           content: this.newNoteContent().trim(),

@@ -136,12 +136,35 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                     >
                       @if (t.status === 'done') { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
                     </button>
-                    <a routerLink="/tasks" class="m-row__body">
-                      <span class="m-row__title" [class.sb-done-text]="t.status === 'done'">{{ t.title }}</span>
+                    <div class="m-row__body">
+                      <a routerLink="/tasks" [queryParams]="{ edit: t.id }" class="m-row__title" [class.sb-done-text]="t.status === 'done'">{{ t.title }}</a>
                       <span class="m-row__sub" [class.sb-overdue]="overdue">
                         {{ taskSubline(t.due_time, t.due_date, bc.goalTitle, overdue) }}
                       </span>
-                    </a>
+                      @if (checklistFor(t.id); as subs) {
+                        @if (subs.length > 0) {
+                          <div class="sb-inline-subs">
+                            @for (sub of subs.slice(0, 4); track sub.id) {
+                              <div class="sb-inline-sub">
+                                <button
+                                  type="button"
+                                  class="sb-inline-sub__check"
+                                  [class.sb-inline-sub__check--done]="sub.is_completed"
+                                  [attr.aria-label]="sub.is_completed ? 'Mark subtask incomplete' : 'Mark subtask complete'"
+                                  (click)="store.toggleChecklistItem(sub.id)"
+                                >
+                                  @if (sub.is_completed) { <app-icon name="check" [size]="9" [strokeWidth]="3" /> }
+                                </button>
+                                <span class="sb-inline-sub__text" [class.sb-done-text]="sub.is_completed">{{ sub.title }}</span>
+                              </div>
+                            }
+                            @if (subs.length > 4) {
+                              <a routerLink="/tasks" [queryParams]="{ edit: t.id }" class="sb-inline-sub__more">+{{ subs.length - 4 }} more</a>
+                            }
+                          </div>
+                        }
+                      }
+                    </div>
                     <div class="m-row__right">
                       @if (hasTaskReminder(t.id)) {
                         <app-icon name="bell" [size]="13" style="color:var(--accent-text);margin-right:4px" />
@@ -464,6 +487,10 @@ export class NativeTodayComponent {
 
   dayLetter(iso: string): string {
     return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(new Date(`${iso}T00:00:00`)).slice(0, 1);
+  }
+
+  checklistFor(taskId: string) {
+    return this.store.checklistItems().filter((c) => c.task_id === taskId).sort((a, b) => a.sort_order - b.sort_order);
   }
 
   hasTaskReminder(taskId: string): boolean {

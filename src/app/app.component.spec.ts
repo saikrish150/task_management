@@ -274,6 +274,8 @@ describe('Second Brain — Full Functional Test Suite', () => {
     expect(fix.componentInstance.filteredTasks().some((t) => t.title === 'Later month task')).toBeFalse();
 
     expect(fix.componentInstance.statusOptions.map((s) => s.label)).toEqual(['Inbox', 'Todo', 'Done']);
+    expect(fix.componentInstance.displayMode()).toBe('board');
+    expect(fix.componentInstance.sortBy()).toBe('due_date');
     fix.componentInstance.activeView.set('all');
     fix.componentInstance.displayMode.set('board');
     fix.detectChanges();
@@ -284,6 +286,12 @@ describe('Second Brain — Full Functional Test Suite', () => {
     expect(fix.nativeElement.querySelector('.sb-task-kcard.sb-prio-high')).toBeTruthy();
     expect(fix.nativeElement.querySelector('.sb-task-kcard.sb-prio-low')).toBeTruthy();
     expect(fix.nativeElement.querySelector('.sb-task-kcard.sb-row-overdue')).toBeTruthy();
+
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Due today task', description: '', status: 'planned', priority: 'medium', due_date: today, due_time: '23:59' });
+    await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Undated inbox task', description: '', status: 'inbox', priority: 'low', due_date: null, due_time: null });
+    fix.componentInstance.displayMode.set('list');
+    fix.detectChanges();
+    expect(fix.componentInstance.groupedSections().map((s) => s.label).slice(0, 3)).toEqual(['Overdue', 'Today', 'Inbox / Anytime']);
   });
 
   it('JobsComponent validates job_url format and allows empty or http/https URLs', () => {
@@ -535,9 +543,13 @@ describe('Second Brain — Full Functional Test Suite', () => {
     fix.componentInstance.setReminderPreset('1h');
     fix.componentInstance.reminderRepeat.set('daily');
     fix.componentInstance.noteEnabled.set(true);
-    fix.componentInstance.noteMode.set('new');
+    fix.componentInstance.openNotePopup('write');
+    expect(fix.componentInstance.notePopupOpen()).toBeTrue();
     fix.componentInstance.newNoteTitle.set('Auth Guard Notes');
     fix.componentInstance.newNoteContent.set('Ensure unauthenticated users hit /auth/login');
+    await fix.componentInstance.saveNoteFromPopup();
+    expect(fix.componentInstance.notePopupOpen()).toBeFalse();
+    expect(fix.componentInstance.draftNotes().length).toBe(1);
 
     await fix.componentInstance.saveTask();
 
@@ -547,5 +559,10 @@ describe('Second Brain — Full Functional Test Suite', () => {
     expect(store.reminders().some((r) => r.entity_type === 'task' && r.entity_id === createdTask!.id && r.repeat_rule === 'daily')).toBeTrue();
     expect(store.notes().some((n) => n.task_id === createdTask!.id && n.title === 'Auth Guard Notes')).toBeTrue();
     expect(fix.componentInstance.modalOpen()).toBeFalse();
+
+    // Confirm inline subtasks render directly under the task row in the list
+    fix.detectChanges();
+    expect(fix.nativeElement.textContent).toContain('Write guard test');
+    expect(fix.nativeElement.textContent).toContain('Check redirect URL');
   });
 });

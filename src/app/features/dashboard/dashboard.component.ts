@@ -197,6 +197,29 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                           @if (bc.goalTitle) {
                             <span class="sb-breadcrumb">{{ bc.goalTitle }} → {{ bc.subGoalTitle }}</span>
                           }
+                          @if (checklistFor(t.id); as subs) {
+                            @if (subs.length > 0) {
+                              <div class="sb-inline-subs">
+                                @for (sub of subs.slice(0, 5); track sub.id) {
+                                  <div class="sb-inline-sub">
+                                    <button
+                                      type="button"
+                                      class="sb-inline-sub__check"
+                                      [class.sb-inline-sub__check--done]="sub.is_completed"
+                                      [attr.aria-label]="sub.is_completed ? 'Mark subtask incomplete' : 'Mark subtask complete'"
+                                      (click)="store.toggleChecklistItem(sub.id)"
+                                    >
+                                      @if (sub.is_completed) { <app-icon name="check" [size]="9" [strokeWidth]="3" /> }
+                                    </button>
+                                    <span class="sb-inline-sub__text" [class.sb-done-text]="sub.is_completed">{{ sub.title }}</span>
+                                  </div>
+                                }
+                                @if (subs.length > 5) {
+                                  <a [routerLink]="['/tasks']" [queryParams]="{ edit: t.id }" class="sb-inline-sub__more">+{{ subs.length - 5 }} more</a>
+                                }
+                              </div>
+                            }
+                          }
                         </div>
                         <a
                           [routerLink]="['/tasks']"
@@ -646,6 +669,10 @@ export class DashboardComponent {
 
   dayLetter(iso: string): string {
     return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(new Date(`${iso}T00:00:00`)).slice(0, 1);
+  }
+
+  checklistFor(taskId: string) {
+    return this.store.checklistItems().filter((c) => c.task_id === taskId).sort((a, b) => a.sort_order - b.sort_order);
   }
 
   checklistCount(taskId: string): number {
