@@ -78,43 +78,43 @@
   --z-toast: 80;
 }
 
-// Default: Matte Obsidian + Muted Champagne Gold Dark Theme
+// Default: Soft Matte Charcoal + Muted Champagne Gold Dark Theme (matched to reference)
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg-canvas: #070706;
-  --bg-surface: #0b0b09;
-  --bg-card: transparent;
-  --bg-elevated: rgba(255, 255, 255, 0.045);
-  --bg-subtle: transparent;
-  --bg-hover: rgba(214, 184, 122, 0.06);
-  --bg-active: rgba(214, 184, 122, 0.12);
-  --bg-glass: rgba(15, 14, 12, 0.96);
+  --bg-canvas: #181816;
+  --bg-surface: #141412;
+  --bg-card: rgba(38, 38, 35, 0.56);
+  --bg-elevated: rgba(255, 255, 255, 0.06);
+  --bg-subtle: rgba(255, 255, 255, 0.025);
+  --bg-hover: rgba(214, 184, 122, 0.08);
+  --bg-active: rgba(214, 184, 122, 0.14);
+  --bg-glass: rgba(22, 22, 20, 0.94);
 
-  --border-subtle: rgba(214, 184, 122, 0.14);
-  --border-default: rgba(214, 184, 122, 0.24);
-  --border-strong: rgba(214, 184, 122, 0.44);
-  --border-hairline: rgba(247, 243, 233, 0.08);
-  --danger-card-bg: rgba(229, 72, 77, 0.07);
-  --danger-border: rgba(229, 72, 77, 0.36);
-  --ring-track: rgba(247, 243, 233, 0.09);
+  --border-subtle: rgba(214, 184, 122, 0.16);
+  --border-default: rgba(214, 184, 122, 0.26);
+  --border-strong: rgba(214, 184, 122, 0.46);
+  --border-hairline: rgba(247, 243, 233, 0.09);
+  --danger-card-bg: rgba(229, 72, 77, 0.09);
+  --danger-border: rgba(229, 72, 77, 0.38);
+  --ring-track: rgba(255, 255, 255, 0.10);
 
   --text-primary: #faf6ed;
-  --text-secondary: #d6cfc2;
-  --text-muted: #9d9688;
-  --text-on-accent: #0b0a08;
-  --accent-text: #dfbe78;
+  --text-secondary: #dad3c5;
+  --text-muted: #a69f92;
+  --text-on-accent: #11110f;
+  --accent-text: #e2c57e;
 
   // Flat aesthetic: borders on cards, subtle shadows only on floating overlays
   --shadow-sm: none;
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.55);
-  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.72);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.62);
   --shadow-accent: none;
 
-  --skeleton-base: #151515;
-  --skeleton-highlight: #1f1d18;
-  --backdrop: rgba(0, 0, 0, 0.72);
+  --skeleton-base: #20201d;
+  --skeleton-highlight: #2a2a26;
+  --backdrop: rgba(12, 12, 10, 0.68);
 }
 
 // Light Theme: Warm Ivory / Cream + Gold & Red
