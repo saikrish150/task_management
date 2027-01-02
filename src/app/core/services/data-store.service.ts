@@ -984,6 +984,8 @@ export class SecondBrainStore {
         next.setDate(next.getDate() + 7);
       } else if (existing.repeat_rule === 'monthly') {
         next.setMonth(next.getMonth() + 1);
+      } else if (existing.repeat_rule === 'yearly') {
+        next.setFullYear(next.getFullYear() + 1);
       }
       await this.createReminder({
         title: existing.title,

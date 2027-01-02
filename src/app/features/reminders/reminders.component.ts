@@ -258,7 +258,8 @@ export class RemindersComponent {
     { value: 'none', label: 'Never' },
     { value: 'daily', label: 'Daily' },
     { value: 'weekly', label: 'Weekly' },
-    { value: 'monthly', label: 'Monthly' }
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' }
   ];
 
   readonly snoozeOptions: { value: '1h' | '2h' | '1d' | 'tomorrow'; label: string }[] = [

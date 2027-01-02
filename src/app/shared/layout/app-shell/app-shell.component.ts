@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith, tap } from 'rxjs';
@@ -38,7 +38,7 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
         <app-sidebar />
       </div>
 
-      <div class="app-shell__main">
+      <div class="app-shell__main" (touchstart)="onPullStart($event)" (touchmove)="onPullMove($event)" (touchend)="onPullEnd()" (touchcancel)="onPullEnd()">
         <header class="topbar">
           @if (layout.isNativeApp()) {
             <div class="topbar__mobile-left">
@@ -169,6 +169,14 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
         </header>
 
         <main class="app-shell__content" (click)="layout.closeNotifications()">
+          @if (pullDistance() > 0 || refreshing()) {
+            <div class="ptr-bar" [style.height.px]="refreshing() ? 42 : pullDistance()">
+              <span class="ptr-pill">
+                <app-icon name="chevron-down" [size]="14" [class.ptr-spin]="refreshing()" />
+                <span>{{ refreshing() ? 'Refreshing...' : pullDistance() >= 64 ? 'Release to refresh' : 'Pull to refresh' }}</span>
+              </span>
+            </div>
+          }
           <div class="app-shell__container sb-page-enter">
             <router-outlet />
           </div>
@@ -196,8 +204,13 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
       .app-shell--collapsed .app-shell__main { margin-left: var(--sidebar-collapsed-width); @media (max-width: 1023px) { margin-left: 0; } }
       .app-shell__content { flex: 1; padding: 24px 24px 40px; @media (max-width: 767px) { padding: 16px 16px 32px; } }
       .app-shell__container { width: 100%; max-width: var(--content-max-width); margin: 0 auto; }
-      .topbar { position: sticky; top: 0; z-index: var(--z-sticky); height: var(--topbar-height); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); @media (max-width: 767px) { padding: 0 16px; } }
-      .app-shell--native .topbar { height: 58px; padding: 0 16px; background: var(--bg-canvas); border-bottom-color: transparent; }
+      .topbar { position: sticky; top: 0; z-index: var(--z-sticky); min-height: calc(var(--topbar-height) + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between; padding: env(safe-area-inset-top, 0px) 24px 0; background: var(--bg-surface); border-bottom: 1px solid var(--border-subtle); @media (max-width: 767px) { padding: env(safe-area-inset-top, 0px) 16px 0; } }
+      .app-shell--native .topbar { min-height: calc(58px + max(env(safe-area-inset-top, 0px), 10px)); padding: max(env(safe-area-inset-top, 0px), 10px) 16px 6px; background: var(--bg-canvas); border-bottom-color: transparent; }
+      .ptr-bar { display: flex; align-items: center; justify-content: center; overflow: hidden; transition: height 120ms ease; }
+      .ptr-pill { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 999px; background: var(--bg-elevated); border: 1px solid var(--accent-border); color: var(--accent-text); font-size: .75rem; font-weight: 600; }
+      .ptr-pill app-icon { margin-right: 6px; }
+      .ptr-spin { animation: ptr-rot 700ms linear infinite; }
+      @keyframes ptr-rot { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
       .topbar__mobile-left { display: flex; align-items: center; min-width: 0; }
       .topbar__avatar { width: 36px; height: 36px; border-radius: 999px; background: var(--bg-elevated); border: 1px solid var(--accent-border); color: var(--accent-text); font-size: .78rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-right: 10px; }
       .topbar__mobile-greet { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; span { font-size: .7rem; color: var(--text-muted); } strong { font-size: .9rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
@@ -228,6 +241,41 @@ export class AppShellComponent {
   private readonly confirm = inject(ConfirmDialogService);
   private readonly router = inject(Router);
   readonly formatDT = formatDateTime;
+  readonly pullDistance = signal(0);
+  readonly refreshing = signal(false);
+  private pullStartY: number | null = null;
+
+  onPullStart(e: TouchEvent): void {
+    if (this.refreshing() || window.scrollY > 0 || e.touches.length !== 1) return;
+    this.pullStartY = e.touches[0].clientY;
+  }
+
+  onPullMove(e: TouchEvent): void {
+    if (this.pullStartY === null || this.refreshing()) return;
+    if (window.scrollY > 0) {
+      this.pullStartY = null;
+      this.pullDistance.set(0);
+      return;
+    }
+    const delta = e.touches[0].clientY - this.pullStartY;
+    if (delta > 0) {
+      this.pullDistance.set(Math.min(84, Math.round(delta * 0.55)));
+    }
+  }
+
+  onPullEnd(): void {
+    if (this.pullStartY === null) return;
+    this.pullStartY = null;
+    if (this.pullDistance() >= 64 && !this.refreshing()) {
+      this.refreshing.set(true);
+      this.pullDistance.set(0);
+      void this.store.loadAll().finally(() => {
+        this.refreshing.set(false);
+      });
+    } else {
+      this.pullDistance.set(0);
+    }
+  }
   readonly greeting = computed(() => {
     const h = new Date().getHours();
     return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';

@@ -410,8 +410,13 @@ export class NativeTodayComponent {
   readonly upcomingAndInboxTasks = computed(() =>
     this.store
       .tasks()
-      .filter((t) => isInNextWeek(t.due_date, t.status))
-      .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))
+      .filter((t) => t.status !== 'done' && !isOverdueDate(t.due_date, t.status, t.due_time) && t.due_date !== this.todayIso)
+      .sort((a, b) => {
+        if (a.due_date && b.due_date) return a.due_date.localeCompare(b.due_date);
+        if (a.due_date) return -1;
+        if (b.due_date) return 1;
+        return 0;
+      })
   );
   readonly overdueTasks = computed(() =>
     this.store

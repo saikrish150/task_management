@@ -283,6 +283,8 @@ export class HabitsComponent {
     { id: 'daily', label: 'Daily' },
     { id: 'weekdays', label: 'Weekdays' },
     { id: 'weekly', label: 'Weekly' },
+    { id: 'monthly', label: 'Monthly' },
+    { id: 'yearly', label: 'Yearly' },
     { id: 'custom', label: 'Custom' }
   ];
   readonly timePresets = [

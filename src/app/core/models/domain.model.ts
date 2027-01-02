@@ -2,7 +2,7 @@ export type TaskStatus = 'inbox' | 'planned' | 'in_progress' | 'done';
 export type TaskPriority = 'low' | 'medium' | 'high';
 export type GoalStatus = 'active' | 'completed' | 'archived';
 export type SubGoalStatus = 'active' | 'completed';
-export type RepeatRule = 'none' | 'daily' | 'weekly' | 'monthly';
+export type RepeatRule = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type ReminderStatus = 'pending' | 'done' | 'snoozed';
 export type ReminderEntityType =
   | 'task'

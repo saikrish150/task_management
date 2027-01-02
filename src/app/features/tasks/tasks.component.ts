@@ -927,11 +927,16 @@ export class TasksComponent {
     { value: 'none', label: 'Once' },
     { value: 'daily', label: 'Daily' },
     { value: 'weekly', label: 'Weekly' },
-    { value: 'monthly', label: 'Monthly' }
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'yearly', label: 'Yearly' }
   ];
 
   readonly activeView = signal<TaskViewTab>('all');
-  readonly displayMode = signal<TaskDisplayMode>('board');
+  readonly displayMode = signal<TaskDisplayMode>(
+    (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) || this.layout.isNativeApp()
+      ? 'list'
+      : 'board'
+  );
   readonly boardColumnIds = ['task-col-inbox', 'task-col-planned', 'task-col-done'];
   readonly searchQuery = signal('');
   readonly goalFilter = signal('');

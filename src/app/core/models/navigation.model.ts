@@ -102,14 +102,14 @@ export const NAV_SECTIONS: NavSection[] = [
 ];
 
 export const MOBILE_PRIMARY_NAV: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', route: '/dashboard', icon: 'home' },
+  { id: 'dashboard', label: 'Home', route: '/dashboard', icon: 'home' },
   { id: 'tasks', label: 'Tasks', route: '/tasks', icon: 'check-square' },
-  { id: 'goals', label: 'Goals', route: '/goals', icon: 'target' }
+  { id: 'habits', label: 'Habits', route: '/habits', icon: 'flame' }
 ];
 
 export const NATIVE_APP_NAV: NavItem[] = [
   { id: 'home', label: 'Home', route: '/dashboard', icon: 'home' },
-  { id: 'goals', label: 'Goals', route: '/goals', icon: 'target' },
+  { id: 'tasks', label: 'Tasks', route: '/tasks', icon: 'check-square' },
   { id: 'habits', label: 'Habits', route: '/habits', icon: 'flame' },
-  { id: 'notes', label: 'Notes', route: '/notes', icon: 'file-text' }
+  { id: 'goals', label: 'Goals', route: '/goals', icon: 'target' }
 ];

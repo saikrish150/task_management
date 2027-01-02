@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { IconName } from '../models/navigation.model';
 
-export type HabitFrequency = 'daily' | 'weekdays' | 'weekly' | 'custom';
+export type HabitFrequency = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'custom';
 
 export interface HabitVisualPref {
   icon: IconName;
@@ -9,6 +9,7 @@ export interface HabitVisualPref {
   frequency: HabitFrequency;
   days: number[]; // 0=Mon .. 6=Sun
   goalId?: string | null;
+  startDate?: string | null; // YYYY-MM-DD
 }
 
 const STORAGE_KEY = 'sb_habit_prefs_v1';
@@ -18,7 +19,8 @@ export const DEFAULT_HABIT_PREF: HabitVisualPref = {
   color: '#c9a86a',
   frequency: 'daily',
   days: [0, 1, 2, 3, 4, 5, 6],
-  goalId: null
+  goalId: null,
+  startDate: null
 };
 
 /**
