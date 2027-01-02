@@ -14,6 +14,9 @@ public class ReminderPublisher extends BroadcastReceiver {
         if (intent == null) {
             return;
         }
+        if (intent.getAction() != null && !ReminderNotificationHelper.ACTION_PUBLISH.equals(intent.getAction())) {
+            return;
+        }
         int notifId = intent.getIntExtra(ReminderNotificationHelper.EXTRA_NOTIF_ID, 0);
         String reminderId = intent.getStringExtra(ReminderNotificationHelper.EXTRA_REMINDER_ID);
         String title = intent.getStringExtra(ReminderNotificationHelper.EXTRA_TITLE);
@@ -22,6 +25,9 @@ public class ReminderPublisher extends BroadcastReceiver {
 
         if (reminderId == null || reminderId.isEmpty()) {
             return;
+        }
+        if (repeatIntervalMs <= 0L) {
+            ReminderNotificationHelper.removePersistedAlarm(context, notifId);
         }
         ReminderNotificationHelper.showNotification(context, notifId, reminderId, title, body, repeatIntervalMs);
         if (repeatIntervalMs > 0L) {

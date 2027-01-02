@@ -28,6 +28,7 @@
   --red: #e5484d;
   --red-crimson: #c62828;
   --danger: #e5484d;
+  --danger-text: #ff7b80;
   --danger-soft: rgba(229, 72, 77, 0.14);
 
   // Semantic Status Tokens mapped to Gold / Black / Red language
@@ -144,13 +145,21 @@
 
   --text-primary: #141210;
   --text-secondary: #57524c;
-  --text-muted: #7a736b;
+  --text-muted: #625c54;
   --text-on-accent: #0a0a0a;
-  --accent-text: #9a6e08;
-  --warning: #a16f0a;
+  --accent-text: #7a5506;
+  --warning: #7d5307;
   --warning-soft: rgba(212, 175, 55, 0.18);
-  --success: #9a6e08;
+  --success: #7a5506;
   --success-soft: rgba(212, 175, 55, 0.18);
+  --red: #b91c1c;
+  --danger: #b91c1c;
+  --danger-text: #b91c1c;
+  --danger-soft: rgba(185, 28, 28, 0.10);
+  --prio-high: #9a4a06;
+  --prio-high-soft: rgba(180, 83, 9, 0.12);
+  --low: #2f5d75;
+  --low-soft: rgba(53, 100, 124, 0.12);
 
   --shadow-sm: none;
   --shadow-md: 0 8px 24px rgba(20, 18, 16, 0.08);

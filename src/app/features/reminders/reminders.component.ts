@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Reminder, ReminderEntityType, RepeatRule } from '../../core/models/domain.model';
 import { IconName } from '../../core/models/navigation.model';
@@ -303,9 +303,9 @@ export class RemindersComponent {
     }
     const open = all.filter((r) => r.status !== 'done');
     const overdue = open.filter((r) => this.isOverdue(r));
-    const dueToday = open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) === today);
-    const dueTomorrow = open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) === tomorrow);
-    const later = open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) > tomorrow);
+    const dueToday = open.filter((r) => !this.isOverdue(r) && this.localDateKey(this.targetIso(r)) === today);
+    const dueTomorrow = open.filter((r) => !this.isOverdue(r) && this.localDateKey(this.targetIso(r)) === tomorrow);
+    const later = open.filter((r) => !this.isOverdue(r) && this.localDateKey(this.targetIso(r)) > tomorrow);
 
     if (tab === 'overdue') return overdue.length ? [{ id: 'overdue', label: 'Overdue', items: overdue }] : [];
     if (tab === 'today') return dueToday.length ? [{ id: 'today', label: 'Today', items: dueToday }] : [];
@@ -332,8 +332,20 @@ export class RemindersComponent {
     });
   }
 
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.modalOpen()) {
+      this.modalOpen.set(false);
+    }
+  }
+
   targetIso(r: Reminder): string {
     return r.snoozed_until || r.remind_at;
+  }
+
+  private localDateKey(iso: string): string {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : toIsoDate(d);
   }
 
   snoozePrefFor(id: string): '1h' | '2h' | '1d' | 'tomorrow' {
@@ -370,8 +382,8 @@ export class RemindersComponent {
     if (tab === 'completed') return all.filter((r) => r.status === 'done').length;
     const open = all.filter((r) => r.status !== 'done');
     if (tab === 'overdue') return open.filter((r) => this.isOverdue(r)).length;
-    if (tab === 'today') return open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) === toIsoDate()).length;
-    if (tab === 'upcoming') return open.filter((r) => !this.isOverdue(r) && this.targetIso(r).slice(0, 10) > toIsoDate()).length;
+    if (tab === 'today') return open.filter((r) => !this.isOverdue(r) && this.localDateKey(this.targetIso(r)) === toIsoDate()).length;
+    if (tab === 'upcoming') return open.filter((r) => !this.isOverdue(r) && this.localDateKey(this.targetIso(r)) > toIsoDate()).length;
     return open.length;
   }
 

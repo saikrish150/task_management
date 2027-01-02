@@ -335,7 +335,7 @@ type HomeTaskTab = 'all' | 'overdue' | 'today' | 'upcoming';
                         <span [class.sb-overdue]="gOverdue">
                           {{ g.due_date ? (gOverdue ? 'Overdue · ' : 'Due ') + formatShort(g.due_date) : 'No due date' }}
                         </span>
-                        <span [style.color]="gOverdue ? 'var(--red)' : 'var(--accent-text)'">
+                        <span [style.color]="gOverdue ? 'var(--danger-text)' : 'var(--accent-text)'">
                           {{ gOverdue ? 'Needs focus' : 'On track' }}
                         </span>
                       </div>

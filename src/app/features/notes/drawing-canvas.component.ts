@@ -5,17 +5,23 @@ import {
   ElementRef,
   OnDestroy,
   effect,
+  inject,
   input,
   output,
   signal,
   viewChild
 } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 import { DrawingDocument, DrawingPoint, DrawingStroke, DrawingTextBox, DrawingTool } from '../../core/models/domain.model';
+import { ToastService } from '../../core/services/toast.service';
 import { makeId } from '../../core/utils/date.util';
 import { AppIconComponent } from '../../shared/components/icon/icon.component';
 
 const COLORS = ['#d4af37', '#f5d67b', '#c9a86a', '#faf6ed', '#e11d2e', '#a8a29e', '#6b6660', '#141210'];
 const SIZES = [2, 4, 8, 14];
+const MIN_POINT_DIST_SQ = 4; // decimate freehand points closer than 2px
+const MAX_POINTS_PER_STROKE = 600;
+const MAX_TOTAL_POINTS = 10000;
 
 /**
  * WebView 83 safe deep clone (replaces structuredClone, which requires Chrome 98+).
@@ -167,6 +173,7 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
   readonly docChange = output<{ doc: DrawingDocument; thumbnail: string }>();
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvasEl');
+  private readonly toast = inject(ToastService);
 
   readonly Math = Math;
   readonly colors = COLORS;
@@ -201,6 +208,10 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
   readonly undoStack = signal<DrawingDocument[]>([]);
   readonly redoStack = signal<DrawingDocument[]>([]);
   private initialized = false;
+  private lastEmittedDoc: DrawingDocument | null = null;
+  private lastIncomingDoc: DrawingDocument | null = null;
+  private strokeLayer: HTMLCanvasElement | null = null;
+  private exportCanvas: HTMLCanvasElement | null = null;
 
   private readonly touchPreventListener = (event: TouchEvent): void => {
     event.preventDefault();
@@ -209,17 +220,19 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
   constructor() {
     effect(() => {
       const incoming = this.initialDoc();
-      if (incoming && this.initialized) {
-        this.doc = cloneDrawingDoc(incoming);
-        this.strokeCount.set(this.doc.strokes.length + this.doc.texts.length);
-        this.render();
-      }
+      if (!incoming || !this.initialized) return;
+      if (incoming === this.lastEmittedDoc || incoming === this.lastIncomingDoc) return;
+      this.lastIncomingDoc = incoming;
+      this.doc = cloneDrawingDoc(incoming);
+      this.strokeCount.set(this.doc.strokes.length + this.doc.texts.length);
+      this.render();
     });
   }
 
   ngAfterViewInit(): void {
     const incoming = this.initialDoc();
     if (incoming) {
+      this.lastIncomingDoc = incoming;
       this.doc = cloneDrawingDoc(incoming);
       this.strokeCount.set(this.doc.strokes.length + this.doc.texts.length);
     }
@@ -313,11 +326,16 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    if (this.totalPoints() >= MAX_TOTAL_POINTS) {
+      this.toast.info('Canvas limit reached', 'Clear or undo a few strokes to keep drawing.');
+      return;
+    }
+
     this.pushHistory();
     this.activeStroke = {
       id: makeId(),
       tool: activeTool,
-      color: activeTool === 'eraser' ? '#0b0b0b' : this.color(),
+      color: activeTool === 'eraser' ? '#000000' : this.color(),
       size: activeTool === 'highlighter' ? this.strokeSize() * 3.5 : activeTool === 'eraser' ? this.strokeSize() * 4 : this.strokeSize(),
       opacity: activeTool === 'highlighter' ? 0.3 : 1,
       points: [pt]
@@ -341,7 +359,17 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
     const pt = this.toCanvasPoint(event);
     if (!pt) return;
     if (this.activeStroke.tool === 'pen' || this.activeStroke.tool === 'highlighter' || this.activeStroke.tool === 'eraser') {
-      this.activeStroke.points.push(pt);
+      const pts = this.activeStroke.points;
+      if (pts.length >= MAX_POINTS_PER_STROKE || this.totalPoints() >= MAX_TOTAL_POINTS) {
+        return;
+      }
+      const prev = pts[pts.length - 1];
+      const dx = pt.x - prev.x;
+      const dy = pt.y - prev.y;
+      if (dx * dx + dy * dy < MIN_POINT_DIST_SQ) {
+        return;
+      }
+      pts.push(pt);
     } else {
       this.activeStroke.points = [this.activeStroke.points[0], pt];
     }
@@ -418,11 +446,47 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
   }
 
   exportPng(): void {
-    const url = this.canvasRef().nativeElement.toDataURL('image/png');
+    const out = this.renderExportCanvas(false);
+    const filename = `second-brain-sketch-${Date.now()}.png`;
+    if (Capacitor.isNativePlatform()) {
+      const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean; share?: (data: ShareData) => Promise<void> };
+      if (typeof out.toBlob === 'function' && typeof nav.share === 'function') {
+        out.toBlob((blob) => {
+          if (!blob) {
+            this.toast.info('PNG export', 'Sketch is saved inside the note. Open in a browser to download PNG.');
+            return;
+          }
+          try {
+            const file = new File([blob], filename, { type: 'image/png' });
+            if (typeof nav.canShare === 'function' && !nav.canShare({ files: [file] })) {
+              this.toast.info('PNG export', 'Sketch is saved inside the note. Direct PNG download is available in browsers.');
+              return;
+            }
+            void nav.share({ files: [file], title: filename }).catch(() => {
+              this.toast.info('PNG export', 'Share cancelled or unavailable on this device.');
+            });
+          } catch {
+            this.toast.info('PNG export', 'Sketch is saved inside the note. Direct PNG download is available in browsers.');
+          }
+        }, 'image/png');
+        return;
+      }
+      this.toast.info('PNG export', 'Direct PNG downloads are supported in browsers. Your sketch is saved in the note.');
+      return;
+    }
+    const url = out.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = url;
-    a.download = `second-brain-sketch-${Date.now()}.png`;
+    a.download = filename;
     a.click();
+  }
+
+  private totalPoints(): number {
+    let total = this.activeStroke ? this.activeStroke.points.length : 0;
+    for (const s of this.doc.strokes) {
+      total += s.points.length;
+    }
+    return total;
   }
 
   private syncCount(): void {
@@ -443,10 +507,65 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
     const rawX = (event.clientX - rect.left) * scaleX;
     const rawY = (event.clientY - rect.top) * scaleY;
     return {
-      x: (rawX - this.panX) / this.zoom(),
-      y: (rawY - this.panY) / this.zoom(),
+      x: Math.round(((rawX - this.panX) / this.zoom()) * 10) / 10,
+      y: Math.round(((rawY - this.panY) / this.zoom()) * 10) / 10,
       pressure: event.pressure || 0.5
     };
+  }
+
+  private getStrokeLayer(): HTMLCanvasElement {
+    if (!this.strokeLayer) {
+      this.strokeLayer = document.createElement('canvas');
+      this.strokeLayer.width = 880;
+      this.strokeLayer.height = 480;
+    }
+    return this.strokeLayer;
+  }
+
+  private drawBackdropGrid(ctx: CanvasRenderingContext2D): void {
+    ctx.strokeStyle = 'rgba(212,175,55,0.06)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= 880; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 480); ctx.stroke(); }
+    for (let y = 0; y <= 480; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(880, y); ctx.stroke(); }
+  }
+
+  private renderStrokeLayer(includeActive: boolean): HTMLCanvasElement {
+    const layer = this.getStrokeLayer();
+    const lctx = layer.getContext('2d');
+    if (!lctx) return layer;
+
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.clearRect(0, 0, layer.width, layer.height);
+
+    const allStrokes = includeActive && this.activeStroke ? [...this.doc.strokes, this.activeStroke] : this.doc.strokes;
+    for (const stroke of allStrokes) {
+      this.drawStroke(lctx, stroke);
+    }
+
+    lctx.globalCompositeOperation = 'source-over';
+    for (const box of this.doc.texts) {
+      lctx.fillStyle = box.color;
+      lctx.font = `600 ${box.fontSize}px Inter, sans-serif`;
+      lctx.fillText(box.text, box.x, box.y);
+    }
+    return layer;
+  }
+
+  private renderExportCanvas(includeActive: boolean): HTMLCanvasElement {
+    if (!this.exportCanvas) {
+      this.exportCanvas = document.createElement('canvas');
+      this.exportCanvas.width = 880;
+      this.exportCanvas.height = 480;
+    }
+    const ectx = this.exportCanvas.getContext('2d');
+    if (!ectx) return this.exportCanvas;
+
+    ectx.setTransform(1, 0, 0, 1, 0, 0);
+    ectx.fillStyle = '#0b0b0b';
+    ectx.fillRect(0, 0, this.exportCanvas.width, this.exportCanvas.height);
+    this.drawBackdropGrid(ectx);
+    ectx.drawImage(this.renderStrokeLayer(includeActive), 0, 0);
+    return this.exportCanvas;
   }
 
   private render(): void {
@@ -462,22 +581,9 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
     ctx.translate(this.panX, this.panY);
     ctx.scale(this.zoom(), this.zoom());
 
-    // Subtle gold hairline grid backdrop
-    ctx.strokeStyle = 'rgba(212,175,55,0.06)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= 880; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 480); ctx.stroke(); }
-    for (let y = 0; y <= 480; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(880, y); ctx.stroke(); }
-
-    const allStrokes = this.activeStroke ? [...this.doc.strokes, this.activeStroke] : this.doc.strokes;
-    for (const stroke of allStrokes) {
-      this.drawStroke(ctx, stroke);
-    }
-
-    for (const box of this.doc.texts) {
-      ctx.fillStyle = box.color;
-      ctx.font = `600 ${box.fontSize}px Inter, sans-serif`;
-      ctx.fillText(box.text, box.x, box.y);
-    }
+    // Subtle gold hairline grid backdrop stays intact beneath erased strokes
+    this.drawBackdropGrid(ctx);
+    ctx.drawImage(this.renderStrokeLayer(true), 0, 0);
 
     ctx.restore();
   }
@@ -485,11 +591,18 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
   private drawStroke(ctx: CanvasRenderingContext2D, stroke: DrawingStroke): void {
     if (stroke.points.length === 0) return;
     ctx.save();
-    ctx.strokeStyle = stroke.color;
+    if (stroke.tool === 'eraser') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = '#000000';
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = stroke.color;
+      ctx.globalAlpha = stroke.opacity ?? 1;
+    }
     ctx.lineWidth = stroke.size;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.globalAlpha = stroke.opacity ?? 1;
 
     const p0 = stroke.points[0];
     const pLast = stroke.points[stroke.points.length - 1];
@@ -535,7 +648,9 @@ export class DrawingCanvasComponent implements AfterViewInit, OnDestroy {
   }
 
   private emitUpdate(): void {
-    const thumbnail = this.canvasRef().nativeElement.toDataURL('image/png', 0.8);
-    this.docChange.emit({ doc: cloneDrawingDoc(this.doc), thumbnail });
+    const cloned = cloneDrawingDoc(this.doc);
+    this.lastEmittedDoc = cloned;
+    const thumbnail = this.renderExportCanvas(false).toDataURL('image/jpeg', 0.8);
+    this.docChange.emit({ doc: cloned, thumbnail });
   }
 }

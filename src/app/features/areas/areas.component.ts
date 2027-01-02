@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Area } from '../../core/models/domain.model';
@@ -118,11 +118,14 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
   `,
   styles: [
     `
-      .area-card { display: flex; flex-direction: column; gap: var(--space-3); }
-      .area-card__head { display: flex; align-items: center; gap: var(--space-2); }
+      .area-card { display: flex; flex-direction: column; }
+      .area-card > * + * { margin-top: var(--space-3); }
+      .area-card__head { display: flex; align-items: center; }
+      .area-card__head > * + * { margin-left: var(--space-2); }
       .area-card__title { flex: 1; font-size: 1rem; }
       .area-dot { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
-      .area-card__stats { display: flex; gap: 6px; flex-wrap: wrap; }
+      .area-card__stats { display: flex; flex-wrap: wrap; margin-bottom: -6px; }
+      .area-card__stats > * { margin: 0 6px 6px 0; }
       .color-picker-dot { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--border-default); background: transparent; cursor: pointer; margin: 0 8px 8px 0; }
     `
   ]
@@ -144,6 +147,13 @@ export class AreasComponent {
     description: [''],
     color: ['#c9a86a']
   });
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.modalOpen() && !this.confirm.active()) {
+      this.modalOpen.set(false);
+    }
+  }
 
   countGoals(id: string) { return this.store.goals().filter((g) => g.area_id === id).length; }
   countProjects(id: string) { return this.store.projects().filter((p) => p.area_id === id).length; }

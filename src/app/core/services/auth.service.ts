@@ -3,8 +3,20 @@ import { Router } from '@angular/router';
 import { AuthError, Session, Subscription } from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
 import { UserProfile } from '../models/profile.model';
+import { NotificationService } from './notification.service';
 import { SupabaseService } from './supabase.service';
 import { ThemeMode, ThemeService } from './theme.service';
+
+const USER_SCOPED_STORAGE_KEYS = [
+  'sb_overdue_nag_v1',
+  'sb_overdue_native_v1',
+  'sb_rem_done_cooldown_v1',
+  'sb_habit_nag_v1',
+  'sb_habit_native_v1',
+  'sb_rem_prefs_v1',
+  'sb_goal_prefs_v1',
+  'sb_habit_prefs_v1'
+] as const;
 
 export interface AuthResult {
   error: string | null;
@@ -17,6 +29,7 @@ export interface AuthResult {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly supabase = inject(SupabaseService);
+  private readonly notifications = inject(NotificationService);
   private readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
 
@@ -299,6 +312,13 @@ export class AuthService {
     const client = this.supabase.client;
     this.loading.set(true);
     try {
+      this.notifications.stopPolling();
+      try {
+        await this.notifications.clearAllNativeAlarms();
+      } catch {
+        // Never block sign-out on native alarm cleanup failures
+      }
+      this.clearUserScopedCaches();
       if (client) {
         await client.auth.signOut();
       }
@@ -308,6 +328,16 @@ export class AuthService {
       await this.router.navigateByUrl('/auth/login');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  private clearUserScopedCaches(): void {
+    try {
+      for (const key of USER_SCOPED_STORAGE_KEYS) {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage restrictions
     }
   }
 

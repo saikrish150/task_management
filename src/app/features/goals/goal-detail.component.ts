@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -380,13 +380,15 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
         margin-bottom: var(--space-5);
         display: flex;
         flex-direction: column;
-        gap: var(--space-3);
+
+        > * + * {
+          margin-top: var(--space-3);
+        }
 
         &__row {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: var(--space-3);
           flex-wrap: wrap;
 
           h2 {
@@ -398,15 +400,22 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
         &__hero {
           display: flex;
           align-items: center;
-          gap: var(--space-4);
           flex-wrap: wrap;
+
+          app-progress-ring {
+            margin: 0 var(--space-4) var(--space-2) 0;
+            flex-shrink: 0;
+          }
         }
 
         &__stats {
           display: flex;
-          gap: var(--space-2);
           flex-wrap: wrap;
           margin-top: 8px;
+
+          > * {
+            margin: 0 var(--space-2) 6px 0;
+          }
         }
       }
 
@@ -417,7 +426,6 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: var(--space-3);
           padding: var(--space-4);
           cursor: pointer;
           flex-wrap: wrap;
@@ -426,25 +434,38 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
         &__left {
           display: flex;
           align-items: flex-start;
-          gap: var(--space-3);
+          margin: 0 var(--space-3) 6px 0;
+
+          > app-icon {
+            margin: 3px var(--space-3) 0 0;
+            flex-shrink: 0;
+          }
         }
 
         &__title-row {
           display: flex;
           align-items: center;
-          gap: var(--space-2);
           flex-wrap: wrap;
 
           h3 {
             font-size: 0.96875rem;
             font-weight: 600;
+            margin-right: var(--space-2);
+          }
+
+          > * {
+            margin-bottom: 4px;
           }
         }
 
         &__meta {
           display: flex;
-          gap: var(--space-3);
+          flex-wrap: wrap;
           margin-top: 2px;
+
+          > * {
+            margin-right: var(--space-3);
+          }
         }
 
         &__bar {
@@ -466,13 +487,16 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
       .task-row {
         display: flex;
         align-items: center;
-        gap: var(--space-3);
         padding: 10px 12px;
         border-radius: var(--radius-sm);
         background: var(--bg-card);
         border: 1px solid var(--border-subtle);
         margin-bottom: 6px;
         cursor: grab;
+
+        > * + * {
+          margin-left: var(--space-3);
+        }
 
         &:last-child {
           margin-bottom: 0;
@@ -483,14 +507,21 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
           min-width: 0;
           display: flex;
           flex-direction: column;
-          gap: 3px;
           font-size: 0.875rem;
+
+          > * + * {
+            margin-top: 3px;
+          }
         }
 
         &__meta {
           display: flex;
           align-items: center;
-          gap: var(--space-2);
+          flex-wrap: wrap;
+
+          > * {
+            margin: 0 var(--space-2) 4px 0;
+          }
         }
       }
     `
@@ -560,6 +591,15 @@ export class GoalDetailComponent {
   constructor() {
     this.taskForm.controls.due_date.valueChanges.subscribe(() => this.syncTaskReminderToDueIfAuto());
     this.taskForm.controls.due_time.valueChanges.subscribe(() => this.syncTaskReminderToDueIfAuto());
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.taskModalOpen()) {
+      this.taskModalOpen.set(false);
+    } else if (this.subGoalModalOpen()) {
+      this.subGoalModalOpen.set(false);
+    }
   }
 
   private syncTaskReminderToDueIfAuto(): void {
@@ -684,7 +724,7 @@ export class GoalDetailComponent {
   setTaskReminderPreset(mode: 'due' | '1h' | 'tonight' | 'tomorrow'): void {
     const target = new Date();
     if (mode === 'due' && this.taskForm.controls.due_date.value) {
-      const time = this.taskForm.controls.due_time.value || '09:00';
+      const time = (this.taskForm.controls.due_time.value || '09:00').slice(0, 5);
       const parsed = new Date(`${this.taskForm.controls.due_date.value}T${time}:00`);
       if (!Number.isNaN(parsed.getTime())) {
         this.taskReminderUsesDue.set(true);

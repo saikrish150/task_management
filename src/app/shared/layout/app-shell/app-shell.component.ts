@@ -187,7 +187,7 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
   `,
   styles: [
     `
-      .app-shell { min-height: 100dvh; display: flex; background: var(--bg-canvas); }
+      .app-shell { min-height: 100vh; min-height: 100dvh; display: flex; background: var(--bg-canvas); }
       .app-shell__desktop-sidebar { display: block; @media (max-width: 1023px) { display: none; } }
       .app-shell__mobile-nav { display: none; @media (max-width: 1023px) { display: block; } }
       .app-shell__main { flex: 1; min-width: 0; margin-left: var(--sidebar-width); display: flex; flex-direction: column; transition: margin-left var(--transition-base); @media (max-width: 1023px) { margin-left: 0; transition: none; padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)); } }
@@ -215,7 +215,7 @@ import { ConfirmDialogComponent } from '../../components/confirm-dialog/confirm-
       .topbar__capture { @media (max-width: 639px) { width: 36px; padding: 0; } }
       .topbar__notif-wrap, .topbar__notif-btn { position: relative; }
       .topbar__notif-badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--gold-champagne); color: #11110f; font-size: .625rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-      .topbar__notif-badge--overdue { background: var(--red); color: #fff; }
+      .topbar__notif-badge--overdue { background: #c1121f; color: #fff; }
       .topbar__notif-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 999px; background: var(--gold-metallic); border: 1.5px solid var(--bg-canvas); }
     `
   ]

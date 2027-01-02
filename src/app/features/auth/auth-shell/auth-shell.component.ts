@@ -73,6 +73,7 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
   styles: [
     `
       .auth-page {
+        min-height: 100vh;
         min-height: 100dvh;
         display: flex;
         flex-direction: column;
@@ -114,8 +115,11 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
           flex-direction: column;
           align-items: center;
           justify-content: center;
-          gap: var(--space-4);
           padding: var(--space-6) 0;
+
+          > * + * {
+            margin-top: var(--space-4);
+          }
         }
       }
 
@@ -129,10 +133,13 @@ import { ToastContainerComponent } from '../../../shared/components/toast-contai
         &__head {
           display: flex;
           align-items: center;
-          gap: 8px;
           font-size: 0.8125rem;
           color: var(--warning);
           margin-bottom: 4px;
+
+          > * + * {
+            margin-left: 8px;
+          }
         }
 
         p {

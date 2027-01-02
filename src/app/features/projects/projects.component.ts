@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
@@ -229,15 +229,21 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
   `,
   styles: [
     `
-      .kanban-board { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
-      .kanban-col { padding: var(--space-3); min-height: 260px; display: flex; flex-direction: column; gap: var(--space-3); background: var(--bg-surface); }
+      .kanban-board { display: grid; grid-template-columns: repeat(4, minmax(230px, 1fr)); grid-gap: var(--space-3); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
+      .kanban-col { padding: var(--space-3); min-height: 260px; display: flex; flex-direction: column; background: var(--bg-surface); }
+      .kanban-col > * + * { margin-top: var(--space-3); }
       .kanban-col__head { display: flex; align-items: center; justify-content: space-between; font-size: 0.875rem; color: var(--accent-text); }
-      .kanban-col__items { display: flex; flex-direction: column; gap: var(--space-2); flex: 1; }
-      .proj-card { padding: var(--space-3); border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 9px; cursor: grab; transition: border-color var(--transition-fast); }
+      .kanban-col__items { display: flex; flex-direction: column; flex: 1; }
+      .kanban-col__items > * + * { margin-top: var(--space-2); }
+      .proj-card { padding: var(--space-3); border-radius: var(--radius-md); background: var(--bg-card); border: 1px solid var(--border-subtle); display: flex; flex-direction: column; cursor: grab; transition: border-color var(--transition-fast); }
+      .proj-card > * + * { margin-top: 9px; }
       .proj-card:hover { border-color: var(--border-strong); }
-      .proj-card__head, .proj-card__meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-      .proj-list-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4); flex-wrap: wrap; }
-      .proj-list-row__main { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+      .proj-card__head, .proj-card__meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+      .proj-card__head > *, .proj-card__meta > * { margin: 0 6px 4px 0; }
+      .proj-list-row { display: flex; align-items: center; justify-content: space-between; padding: var(--space-4); flex-wrap: wrap; }
+      .proj-list-row > * { margin: 0 8px 6px 0; }
+      .proj-list-row__main { display: flex; align-items: center; flex-wrap: wrap; }
+      .proj-list-row__main > * { margin: 0 10px 4px 0; }
     `
   ]
 })
@@ -276,6 +282,13 @@ export class ProjectsComponent {
 
   formatDate = formatShortDate;
   isOverdue = isOverdueDate;
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.modalOpen()) {
+      this.modalOpen.set(false);
+    }
+  }
 
   getAreaName(areaId: string | null): string {
     return areaId ? this.store.areas().find((a) => a.id === areaId)?.name ?? '' : '';
@@ -343,6 +356,8 @@ export class ProjectsComponent {
     this.submitted.set(true);
     if (this.form.invalid) return;
     const raw = this.form.getRawValue();
+    const id = this.editingId();
+    const existing = id ? this.store.projects().find((p) => p.id === id) : undefined;
     const payload = {
       title: raw.title.trim(),
       description: raw.description.trim(),
@@ -350,9 +365,8 @@ export class ProjectsComponent {
       area_id: raw.area_id || null,
       start_date: raw.start_date || null,
       end_date: raw.end_date || null,
-      is_archived: false
+      is_archived: existing?.is_archived ?? false
     };
-    const id = this.editingId();
     if (id) {
       await this.store.updateProject(id, payload);
       this.toast.success('Project updated', payload.title);

@@ -17,6 +17,8 @@ import {
   WeeklyReview
 } from '../models/domain.model';
 import { AuthService } from './auth.service';
+import { GoalPrefsService } from './goal-prefs.service';
+import { HabitPrefsService } from './habit-prefs.service';
 import { SupabaseService } from './supabase.service';
 import { NotificationService } from './notification.service';
 import { ToastService } from './toast.service';
@@ -31,6 +33,7 @@ import {
 } from '../utils/date.util';
 
 const LOCAL_DB_KEY = 'sb_local_data_v1';
+const REM_PREFS_KEY = 'sb_rem_prefs_v1';
 
 const EMPTY_SNAPSHOT: SecondBrainSnapshot = {
   areas: [],
@@ -62,10 +65,15 @@ export interface RollupResult {
 export class SecondBrainStore {
   private readonly supabase = inject(SupabaseService);
   private readonly auth = inject(AuthService);
+  private readonly goalPrefs = inject(GoalPrefsService);
+  private readonly habitPrefs = inject(HabitPrefsService);
   private readonly notifications = inject(NotificationService);
   private readonly toast = inject(ToastService);
 
   private loadedUserId: string | null = null;
+  private drainingNativeActions = false;
+  private readonly overdueSyncSkipIds = new Set<string>();
+  private readonly overdueSyncSkipTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -191,7 +199,7 @@ export class SecondBrainStore {
       if (!this.loaded()) {
         return;
       }
-      const currentTasks = this.tasks();
+      const currentTasks = this.tasks().filter((t) => !this.overdueSyncSkipIds.has(t.id));
       const currentReminders = this.reminders();
       void this.notifications.syncAllNativeOverdueTasks(currentTasks, currentReminders);
     });
@@ -264,10 +272,16 @@ export class SecondBrainStore {
       }
 
       this.loaded.set(true);
-      await this.notifications.drainPendingNativeActions();
-      this.notifications.startPolling(() => this.reminders(), () => this.tasks());
+      await this.drainPendingNativeActions();
+      this.notifications.startPolling(
+        () => this.reminders(),
+        () => this.tasks(),
+        () => this.habits(),
+        (habitId) => this.doneHabitIdsToday().has(habitId)
+      );
       void this.notifications.syncAllNativeReminders(this.reminders());
       void this.notifications.syncAllNativeOverdueTasks(this.tasks(), this.reminders());
+      void this.notifications.syncAllNativeHabitReminders(this.habits(), this.doneHabitIdsToday());
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : 'Failed to load workspace data.');
     } finally {
@@ -432,10 +446,35 @@ export class SecondBrainStore {
 
   async deleteGoal(id: string): Promise<void> {
     const removedSubIds = new Set(this.subGoals().filter((sg) => sg.goal_id === id).map((sg) => sg.id));
+    const removedTaskIds = new Set(
+      this.tasks()
+        .filter((t) => t.sub_goal_id && removedSubIds.has(t.sub_goal_id))
+        .map((t) => t.id)
+    );
     await this.deleteRow('goals', id);
     this.goals.update((list) => list.filter((g) => g.id !== id));
     this.subGoals.update((list) => list.filter((sg) => sg.goal_id !== id));
-    this.tasks.update((list) => list.filter((t) => !t.sub_goal_id || !removedSubIds.has(t.sub_goal_id)));
+    this.tasks.update((list) => list.filter((t) => !removedTaskIds.has(t.id)));
+    this.checklistItems.update((list) => list.filter((c) => !removedTaskIds.has(c.task_id)));
+    this.notes.update((list) =>
+      list.map((n) => ({
+        ...n,
+        goal_id: n.goal_id === id ? null : n.goal_id,
+        sub_goal_id: n.sub_goal_id && removedSubIds.has(n.sub_goal_id) ? null : n.sub_goal_id,
+        task_id: n.task_id && removedTaskIds.has(n.task_id) ? null : n.task_id
+      }))
+    );
+    for (const tid of removedTaskIds) {
+      this.releaseOverdueSyncSkip(tid);
+      void this.notifications.clearNativeOverdueTask(tid);
+    }
+    await this.deleteLinkedReminders(
+      (r) =>
+        (r.entity_type === 'goal' && r.entity_id === id) ||
+        (r.entity_type === 'sub_goal' && Boolean(r.entity_id && removedSubIds.has(r.entity_id))) ||
+        (r.entity_type === 'task' && Boolean(r.entity_id && removedTaskIds.has(r.entity_id)))
+    );
+    this.goalPrefs.remove(id);
     this.persistLocalIfNeeded();
   }
 
@@ -466,9 +505,27 @@ export class SecondBrainStore {
 
   async deleteSubGoal(id: string): Promise<void> {
     const existing = this.subGoals().find((sg) => sg.id === id);
+    const removedTaskIds = new Set(this.tasks().filter((t) => t.sub_goal_id === id).map((t) => t.id));
     await this.deleteRow('sub_goals', id);
     this.subGoals.update((list) => list.filter((sg) => sg.id !== id));
     this.tasks.update((list) => list.filter((t) => t.sub_goal_id !== id));
+    this.checklistItems.update((list) => list.filter((c) => !removedTaskIds.has(c.task_id)));
+    this.notes.update((list) =>
+      list.map((n) => ({
+        ...n,
+        sub_goal_id: n.sub_goal_id === id ? null : n.sub_goal_id,
+        task_id: n.task_id && removedTaskIds.has(n.task_id) ? null : n.task_id
+      }))
+    );
+    for (const tid of removedTaskIds) {
+      this.releaseOverdueSyncSkip(tid);
+      void this.notifications.clearNativeOverdueTask(tid);
+    }
+    await this.deleteLinkedReminders(
+      (r) =>
+        (r.entity_type === 'sub_goal' && r.entity_id === id) ||
+        (r.entity_type === 'task' && Boolean(r.entity_id && removedTaskIds.has(r.entity_id)))
+    );
     if (existing) {
       await this.syncGoalRollup(existing.goal_id);
     }
@@ -476,12 +533,18 @@ export class SecondBrainStore {
   }
 
   async createTask(
-    payload: Omit<Task, 'id' | 'user_id' | 'is_sample' | 'created_at' | 'updated_at' | 'completed_at' | 'sort_order'>
+    payload: Omit<Task, 'id' | 'user_id' | 'is_sample' | 'created_at' | 'updated_at' | 'completed_at' | 'sort_order'>,
+    options?: { skipOverdueSync?: boolean }
   ): Promise<{ task: Task; rollup: RollupResult }> {
     const siblings = this.tasks().filter((t) => t.sub_goal_id === payload.sub_goal_id);
     const completed_at = payload.status === 'done' ? new Date().toISOString() : null;
     const task: Task = { ...this.baseMeta(), ...payload, completed_at, sort_order: siblings.length };
     await this.insertRow('tasks', task);
+    if (options?.skipOverdueSync) {
+      this.overdueSyncSkipIds.add(task.id);
+      const timer = setTimeout(() => this.releaseOverdueSyncSkip(task.id), 10_000);
+      this.overdueSyncSkipTimers.set(task.id, timer);
+    }
     this.tasks.update((list) => [...list, task]);
     const rollup = task.sub_goal_id ? await this.syncSubGoalRollup(task.sub_goal_id) : {};
     this.persistLocalIfNeeded();
@@ -544,7 +607,10 @@ export class SecondBrainStore {
     await this.deleteRow('tasks', id);
     this.tasks.update((list) => list.filter((t) => t.id !== id));
     this.checklistItems.update((list) => list.filter((c) => c.task_id !== id));
+    this.notes.update((list) => list.map((n) => (n.task_id === id ? { ...n, task_id: null } : n)));
+    this.releaseOverdueSyncSkip(id);
     void this.notifications.clearNativeOverdueTask(id);
+    await this.deleteLinkedReminders((r) => r.entity_type === 'task' && r.entity_id === id);
     if (prev?.sub_goal_id) {
       await this.syncSubGoalRollup(prev.sub_goal_id);
     }
@@ -652,6 +718,7 @@ export class SecondBrainStore {
     const row: Habit = { ...this.baseMeta(), ...payload };
     await this.insertRow('habits', row);
     this.habits.update((list) => [...list, row]);
+    void this.notifications.syncAllNativeHabitReminders(this.habits(), this.doneHabitIdsToday());
     this.persistLocalIfNeeded();
     return row;
   }
@@ -660,6 +727,7 @@ export class SecondBrainStore {
     const stamped = { ...updates, updated_at: new Date().toISOString() };
     await this.updateRow('habits', id, stamped);
     this.habits.update((list) => list.map((h) => (h.id === id ? { ...h, ...stamped } : h)));
+    void this.notifications.syncAllNativeHabitReminders(this.habits(), this.doneHabitIdsToday());
     this.persistLocalIfNeeded();
   }
 
@@ -667,6 +735,10 @@ export class SecondBrainStore {
     await this.deleteRow('habits', id);
     this.habits.update((list) => list.filter((h) => h.id !== id));
     this.habitLogs.update((list) => list.filter((l) => l.habit_id !== id));
+    void this.notifications.clearNativeHabitReminder(id);
+    await this.deleteLinkedReminders((r) => r.entity_type === 'habit' && r.entity_id === id);
+    this.habitPrefs.remove(id);
+    void this.notifications.syncAllNativeHabitReminders(this.habits(), this.doneHabitIdsToday());
     this.persistLocalIfNeeded();
   }
 
@@ -687,6 +759,7 @@ export class SecondBrainStore {
       await this.insertRow('habit_logs', row);
       this.habitLogs.update((list) => [...list, row]);
     }
+    void this.notifications.syncAllNativeHabitReminders(this.habits(), this.doneHabitIdsToday());
     this.persistLocalIfNeeded();
   }
 
@@ -748,6 +821,7 @@ export class SecondBrainStore {
   async deleteJobApplication(id: string): Promise<void> {
     await this.deleteRow('job_applications', id);
     this.jobApplications.update((list) => list.filter((j) => j.id !== id));
+    await this.deleteLinkedReminders((r) => r.entity_type === 'job_application' && r.entity_id === id);
     this.persistLocalIfNeeded();
   }
 
@@ -760,6 +834,9 @@ export class SecondBrainStore {
   ): Promise<Reminder> {
     const row: Reminder = { ...this.baseMeta(), ...payload, snoozed_until: null };
     await this.insertRow('reminders', row);
+    if (row.entity_type === 'task' && row.entity_id) {
+      this.releaseOverdueSyncSkip(row.entity_id);
+    }
     this.reminders.update((list) => [...list, row].sort((a, b) => a.remind_at.localeCompare(b.remind_at)));
     void this.notifications.scheduleNativeReminder(row);
     this.persistLocalIfNeeded();
@@ -816,11 +893,42 @@ export class SecondBrainStore {
     });
   }
 
+  private async drainPendingNativeActions(): Promise<void> {
+    if (!this.loaded() || this.drainingNativeActions || !this.notifications.isNative) {
+      return;
+    }
+    this.drainingNativeActions = true;
+    try {
+      const actions = await this.notifications.peekPendingActions();
+      if (actions.length === 0) {
+        return;
+      }
+      const processedIds: string[] = [];
+      for (const act of actions) {
+        try {
+          await this.handleNativeReminderAction(act);
+          if (act.actionId) {
+            processedIds.push(act.actionId);
+          }
+        } catch {
+          // Leave failed action queued so it retries once connectivity/state recovers.
+        }
+      }
+      await this.notifications.clearPendingActions(processedIds);
+    } finally {
+      this.drainingNativeActions = false;
+    }
+  }
+
   private async handleNativeReminderAction(event: {
+    actionId?: string;
     reminderId: string;
     action: 'snooze_1h' | 'snooze_2h' | 'snooze_1d' | 'complete';
     nextTriggerMs: number;
   }): Promise<void> {
+    if (!this.loaded()) {
+      throw new Error('Store not loaded yet');
+    }
     if (event.reminderId.startsWith('overdue:')) {
       const taskId = event.reminderId.slice('overdue:'.length);
       const task = this.tasks().find((t) => t.id === taskId);
@@ -861,6 +969,10 @@ export class SecondBrainStore {
     if (!existing) {
       return;
     }
+    // Record cooldown before updating reminder status so reactive overdue sync sees it immediately.
+    if (existing.entity_type === 'task' && existing.entity_id) {
+      this.notifications.recordTaskReminderCompleted(existing.entity_id);
+    }
     // Preserve snoozed_until so Done reminders display the snoozed time they were completed at.
     await this.updateReminder(id, { status: 'done' });
 
@@ -888,6 +1000,7 @@ export class SecondBrainStore {
   async deleteReminder(id: string): Promise<void> {
     await this.deleteRow('reminders', id);
     this.reminders.update((list) => list.filter((r) => r.id !== id));
+    this.removeReminderPrefs([id]);
     void this.notifications.cancelNativeReminder(id);
     this.persistLocalIfNeeded();
   }
@@ -974,8 +1087,44 @@ export class SecondBrainStore {
   }
 
   async clearSampleData(): Promise<void> {
+    const sampleGoalIds = new Set(this.goals().filter((x) => x.is_sample).map((x) => x.id));
+    const sampleSubGoalIds = new Set(
+      this.subGoals()
+        .filter((x) => x.is_sample || sampleGoalIds.has(x.goal_id))
+        .map((x) => x.id)
+    );
+    const sampleTaskIds = new Set(
+      this.tasks()
+        .filter((x) => x.is_sample || (x.sub_goal_id && sampleSubGoalIds.has(x.sub_goal_id)))
+        .map((x) => x.id)
+    );
+    const sampleHabitIds = new Set(this.habits().filter((x) => x.is_sample).map((x) => x.id));
+    const sampleJobIds = new Set(this.jobApplications().filter((x) => x.is_sample).map((x) => x.id));
+    const isLinkedToSample = (r: Reminder) =>
+      Boolean(
+        r.entity_id &&
+          ((r.entity_type === 'goal' && sampleGoalIds.has(r.entity_id)) ||
+            (r.entity_type === 'sub_goal' && sampleSubGoalIds.has(r.entity_id)) ||
+            (r.entity_type === 'task' && sampleTaskIds.has(r.entity_id)) ||
+            (r.entity_type === 'habit' && sampleHabitIds.has(r.entity_id)) ||
+            (r.entity_type === 'job_application' && sampleJobIds.has(r.entity_id)))
+      );
+    const removedReminderIds = this.reminders()
+      .filter((r) => r.is_sample || isLinkedToSample(r))
+      .map((r) => r.id);
+    const extraLinkedReminderIds = this.reminders()
+      .filter((r) => !r.is_sample && isLinkedToSample(r))
+      .map((r) => r.id);
+
     if (this.useRemote() && this.supabase.client) {
       const c = this.supabase.client;
+      if (extraLinkedReminderIds.length > 0) {
+        const { error } = await c.from('reminders').delete().in('id', extraLinkedReminderIds);
+        if (error) {
+          this.toast.error('Cleanup failed (linked reminders)', error.message);
+          return;
+        }
+      }
       const tables = [
         'task_checklist_items',
         'habit_logs',
@@ -997,20 +1146,24 @@ export class SecondBrainStore {
           return;
         }
       }
+      this.cleanupSampleClientState(sampleGoalIds, sampleHabitIds, sampleTaskIds, removedReminderIds);
       await this.loadAll();
     } else {
+      const removedRemSet = new Set(removedReminderIds);
       this.areas.update((l) => l.filter((x) => !x.is_sample));
       this.projects.update((l) => l.filter((x) => !x.is_sample));
       this.goals.update((l) => l.filter((x) => !x.is_sample));
-      this.subGoals.update((l) => l.filter((x) => !x.is_sample));
-      this.tasks.update((l) => l.filter((x) => !x.is_sample));
-      this.checklistItems.update((l) => l.filter((x) => !x.is_sample));
+      this.subGoals.update((l) => l.filter((x) => !x.is_sample && !sampleGoalIds.has(x.goal_id)));
+      this.tasks.update((l) => l.filter((x) => !x.is_sample && !sampleTaskIds.has(x.id)));
+      this.checklistItems.update((l) => l.filter((x) => !x.is_sample && !sampleTaskIds.has(x.task_id)));
       this.habits.update((l) => l.filter((x) => !x.is_sample));
-      this.habitLogs.update((l) => l.filter((x) => !x.is_sample));
+      this.habitLogs.update((l) => l.filter((x) => !x.is_sample && !sampleHabitIds.has(x.habit_id)));
       this.notes.update((l) => l.filter((x) => !x.is_sample));
       this.jobApplications.update((l) => l.filter((x) => !x.is_sample));
-      this.reminders.update((l) => l.filter((x) => !x.is_sample));
+      this.reminders.update((l) => l.filter((x) => !removedRemSet.has(x.id)));
       this.reviews.update((l) => l.filter((x) => !x.is_sample));
+      this.cleanupSampleClientState(sampleGoalIds, sampleHabitIds, sampleTaskIds, removedReminderIds);
+      void this.notifications.syncAllNativeHabitReminders(this.habits(), this.doneHabitIdsToday());
       this.persistLocalIfNeeded();
     }
     this.toast.success('Sample data deleted', 'All starter sample items have been removed.');
@@ -1031,7 +1184,10 @@ export class SecondBrainStore {
 
   exportTasksCsv(): void {
     const headers = ['Title', 'Status', 'Priority', 'Due Date', 'Due Time', 'Goal', 'Sub-goal', 'Created'];
-    const escape = (val: string) => `"${val.replace(/"/g, '""')}"`;
+    const escape = (val: string) => {
+      const safe = /^[=+\-@\t\r]/.test(val) || /^[=+\-@\t\r]/.test(val.trimStart()) ? `'${val}` : val;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const rows = this.tasks().map((t) => {
       const bc = this.getTaskBreadcrumb(t);
       return [
@@ -1100,6 +1256,94 @@ export class SecondBrainStore {
     if (error) {
       this.toast.error('Sync error', error.message);
       throw new Error(error.message);
+    }
+  }
+
+  private doneHabitIdsToday(): Set<string> {
+    const today = toIsoDate();
+    return new Set(
+      this.habitLogs()
+        .filter((l) => l.log_date === today && l.completed)
+        .map((l) => l.habit_id)
+    );
+  }
+
+  private cleanupSampleClientState(
+    sampleGoalIds: Set<string>,
+    sampleHabitIds: Set<string>,
+    sampleTaskIds: Set<string>,
+    removedReminderIds: string[]
+  ): void {
+    for (const gid of sampleGoalIds) {
+      this.goalPrefs.remove(gid);
+    }
+    for (const hid of sampleHabitIds) {
+      this.habitPrefs.remove(hid);
+      void this.notifications.clearNativeHabitReminder(hid);
+    }
+    for (const tid of sampleTaskIds) {
+      this.releaseOverdueSyncSkip(tid);
+      void this.notifications.clearNativeOverdueTask(tid);
+    }
+    for (const rid of removedReminderIds) {
+      void this.notifications.cancelNativeReminder(rid);
+    }
+    this.removeReminderPrefs(removedReminderIds);
+  }
+
+  private releaseOverdueSyncSkip(taskId: string): void {
+    this.overdueSyncSkipIds.delete(taskId);
+    const timer = this.overdueSyncSkipTimers.get(taskId);
+    if (timer) {
+      clearTimeout(timer);
+      this.overdueSyncSkipTimers.delete(taskId);
+    }
+  }
+
+  private async deleteLinkedReminders(matches: (r: Reminder) => boolean): Promise<void> {
+    const matched = this.reminders().filter(matches);
+    if (matched.length === 0) {
+      return;
+    }
+    const ids = matched.map((r) => r.id);
+    if (this.useRemote() && this.supabase.client) {
+      const { error } = await this.supabase.client.from('reminders').delete().in('id', ids);
+      if (error) {
+        this.toast.error('Reminder cleanup failed', error.message);
+        return;
+      }
+    }
+    const idSet = new Set(ids);
+    this.reminders.update((list) => list.filter((r) => !idSet.has(r.id)));
+    this.removeReminderPrefs(ids);
+    for (const id of ids) {
+      void this.notifications.cancelNativeReminder(id);
+    }
+  }
+
+  private removeReminderPrefs(ids: Iterable<string>): void {
+    const idList = Array.from(ids);
+    if (idList.length === 0) {
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(REM_PREFS_KEY);
+      if (!raw) {
+        return;
+      }
+      const map = JSON.parse(raw) as Record<string, string>;
+      let changed = false;
+      for (const id of idList) {
+        if (id in map) {
+          delete map[id];
+          changed = true;
+        }
+      }
+      if (changed) {
+        localStorage.setItem(REM_PREFS_KEY, JSON.stringify(map));
+      }
+    } catch {
+      // Ignore storage errors
     }
   }
 

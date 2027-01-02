@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Habit } from '../../core/models/domain.model';
 import { IconName } from '../../core/models/navigation.model';
@@ -327,6 +327,13 @@ export class HabitsComponent {
         this.openCreate();
       }
     });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.modalOpen() && !this.confirm.active()) {
+      this.modalOpen.set(false);
+    }
   }
 
   isDone(habitId: string, date: string): boolean {

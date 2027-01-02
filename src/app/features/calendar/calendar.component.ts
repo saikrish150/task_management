@@ -198,11 +198,13 @@ export class CalendarComponent {
       return getLastNDates(7, new Date(start.getTime() + 6 * 86400000));
     }
     const first = new Date(c.getFullYear(), c.getMonth(), 1);
+    const daysInMonth = new Date(c.getFullYear(), c.getMonth() + 1, 0).getDate();
     const startOffset = (first.getDay() + 6) % 7;
+    const totalCells = startOffset + daysInMonth > 35 ? 42 : 35;
     const gridStart = new Date(first);
     gridStart.setDate(first.getDate() - startOffset);
     const dates: string[] = [];
-    for (let i = 0; i < 35; i++) {
+    for (let i = 0; i < totalCells; i++) {
       const d = new Date(gridStart);
       d.setDate(gridStart.getDate() + i);
       dates.push(toIsoDate(d));
@@ -229,9 +231,9 @@ export class CalendarComponent {
     }
     for (const r of this.store.reminders()) {
       const rIso = r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
-      const rDate = rIso.slice(0, 10);
+      const dt = new Date(rIso);
+      const rDate = Number.isNaN(dt.getTime()) ? rIso.slice(0, 10) : toIsoDate(dt);
       if (rDate === date && (incDone || r.status !== 'done')) {
-        const dt = new Date(rIso);
         const time = Number.isNaN(dt.getTime()) ? '' : new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(dt);
         out.push({ id: `r-${r.id}`, title: r.title, time, type: 'reminder', done: r.status === 'done', overdue: r.status !== 'done' && dt.getTime() < Date.now() });
       }
@@ -263,7 +265,7 @@ export class CalendarComponent {
       return;
     }
     this.quickError.set('');
-    const dueTime = this.quickReminderEnabled() ? this.quickReminderTime() || '09:00' : null;
+    const dueTime = this.quickReminderEnabled() ? (this.quickReminderTime() || '09:00').slice(0, 5) : null;
     const created = await this.store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title, description: '', status: 'planned', priority: 'medium', due_date: this.selectedDate(), due_time: dueTime });
     if (this.quickReminderEnabled()) {
       const remindDate = new Date(`${this.selectedDate()}T${dueTime}:00`);

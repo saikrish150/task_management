@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { SecondBrainStore } from '../../core/services/data-store.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ThemeMode, ThemeService } from '../../core/services/theme.service';
@@ -105,7 +106,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
           <div class="sb-row-actions">
             <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="store.loadSampleData()">Load Sample</button>
             @if (store.hasSampleData()) {
-              <button type="button" class="sb-btn sb-btn--danger sb-btn--sm" (click)="store.clearSampleData()">Delete Sample</button>
+              <button type="button" class="sb-btn sb-btn--danger sb-btn--sm" (click)="confirmClearSampleData()">Delete Sample</button>
             }
           </div>
         </div>
@@ -164,7 +165,9 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
       .theme-preview--light .tp-bar { height: 6px; width: 45%; border-radius: 4px; background: #e8dec6; }
       .theme-preview--light .tp-row { height: 10px; width: 100%; border-radius: 4px; background: #ffffff; border: 1px solid rgba(184,134,11,0.22); }
       .theme-preview--light .tp-accent { height: 5px; width: 32%; border-radius: 4px; background: #c9a86a; }
-      .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 14px; border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
+      .setting-row { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--border-subtle); flex-wrap: wrap; }
+      .setting-row > * { margin: 4px 0; }
+      .setting-row > :first-child { margin-right: 16px; }
       .setting-row strong { display: block; font-size: 0.875rem; }
       .setting-row p { margin-top: 2px; font-size: 0.8125rem; color: var(--text-secondary); }
       code { font-family: var(--font-mono); font-size: 0.75rem; }
@@ -174,6 +177,7 @@ import { AppIconComponent } from '../../shared/components/icon/icon.component';
 export class SettingsComponent {
   private readonly fb = inject(FormBuilder);
   readonly auth = inject(AuthService);
+  private readonly confirm = inject(ConfirmDialogService);
   readonly store = inject(SecondBrainStore);
   readonly notifications = inject(NotificationService);
   readonly theme = inject(ThemeService);
@@ -212,5 +216,16 @@ export class SettingsComponent {
   async askNotifications(): Promise<void> {
     const res = await this.notifications.requestPermission();
     this.toast.info('Notification permission', `Status: ${res}`);
+  }
+
+  async confirmClearSampleData(): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Delete sample data?',
+      message: 'Remove all starter sample items across your workspace? Your own data will not be affected.',
+      confirmLabel: 'Delete Sample',
+      danger: true
+    });
+    if (!ok) return;
+    await this.store.clearSampleData();
   }
 }

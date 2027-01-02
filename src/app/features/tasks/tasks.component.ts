@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
@@ -343,7 +343,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                   </div>
 
                   <span
-                    class="sb-badge"
+                    class="sb-badge task-item__priority"
                     [class.sb-badge--high]="task.priority === 'high'"
                     [class.sb-badge--accent]="task.priority === 'medium'"
                     [class.sb-badge--low]="task.priority === 'low'"
@@ -866,14 +866,21 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
       .filters-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: 8px; gap: 8px; margin-bottom: var(--space-3); }
       @media (max-width: 720px) { .filters-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .task-item { display: flex; align-items: flex-start; padding: 13px 14px; }
-      .task-item > * + * { margin-left: 10px; }
+      .task-item > .sb-check { flex-shrink: 0; margin-right: 10px; margin-top: 2px; }
       .task-item:hover { border-color: var(--border-strong); }
       .task-item__main { flex: 1; min-width: 0; cursor: pointer; }
-      .task-item__main h3 { font-size: 0.91rem; font-weight: 600; margin-bottom: 5px; }
+      .task-item__main h3 { font-size: 0.91rem; font-weight: 600; margin-bottom: 5px; overflow-wrap: break-word; }
       .task-item__meta { display: flex; align-items: center; flex-wrap: wrap; }
       .task-item__meta > * { margin: 0 6px 4px 0; }
-      .task-item__actions { opacity: 0.72; align-self: center; }
+      .task-item__priority { flex-shrink: 0; margin-left: 10px; }
+      .task-item__actions { opacity: 0.72; align-self: center; flex-shrink: 0; margin-left: 10px; }
       .task-item:hover .task-item__actions { opacity: 1; }
+      @media (max-width: 640px) {
+        .task-item { flex-wrap: wrap; }
+        .task-item__main { flex: 1 1 calc(100% - 34px); }
+        .task-item__priority { align-self: center; margin: 8px 0 0 30px; }
+        .task-item__actions { opacity: 1; margin: 8px 0 0 auto; }
+      }
       .checklist-add { display: flex; align-items: center; }
       .checklist-add .sb-input { flex: 1; min-width: 0; margin-right: 8px; }
     `
@@ -1023,11 +1030,13 @@ export class TasksComponent {
   readonly miniMonthCells = computed(() => {
     const now = new Date();
     const first = new Date(now.getFullYear(), now.getMonth(), 1);
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const totalCells = first.getDay() + daysInMonth > 35 ? 42 : 35;
     const start = new Date(first);
     start.setDate(first.getDate() - first.getDay());
     const out: { iso: string; day: number; inMonth: boolean; isToday: boolean; hasTask: boolean; hasOverdue: boolean }[] = [];
     const tasks = this.store.tasks();
-    for (let i = 0; i < 35; i++) {
+    for (let i = 0; i < totalCells; i++) {
       const d = new Date(start);
       d.setDate(start.getDate() + i);
       const iso = toIsoDate(d);
@@ -1157,6 +1166,15 @@ export class TasksComponent {
     this.form.controls.due_time.valueChanges.subscribe(() => this.syncReminderToDueIfAuto());
   }
 
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.notePopupOpen()) {
+      this.notePopupOpen.set(false);
+    } else if (this.modalOpen()) {
+      this.modalOpen.set(false);
+    }
+  }
+
   private syncReminderToDueIfAuto(): void {
     if (this.reminderEnabled() && this.reminderUsesDue() && this.form.controls.due_date.value) {
       this.setReminderPreset('due');
@@ -1258,7 +1276,7 @@ export class TasksComponent {
   setReminderPreset(mode: 'due' | '1h' | 'tonight' | 'tomorrow'): void {
     const target = new Date();
     if (mode === 'due' && this.form.controls.due_date.value) {
-      const time = this.form.controls.due_time.value || '09:00';
+      const time = (this.form.controls.due_time.value || '09:00').slice(0, 5);
       const parsed = new Date(`${this.form.controls.due_date.value}T${time}:00`);
       if (!Number.isNaN(parsed.getTime())) {
         this.reminderUsesDue.set(true);
@@ -1436,7 +1454,7 @@ export class TasksComponent {
       status: task.status === 'in_progress' ? 'planned' : task.status,
       priority: task.priority,
       due_date: task.due_date ?? '',
-      due_time: task.due_time ?? '',
+      due_time: task.due_time ? task.due_time.slice(0, 5) : '',
       sub_goal_id: task.sub_goal_id ?? '',
       project_id: task.project_id ?? '',
       area_id: task.area_id ?? ''
@@ -1489,27 +1507,33 @@ export class TasksComponent {
       area_id: raw.area_id || null
     };
 
+    const hasValidReminder =
+      this.reminderEnabled() &&
+      Boolean(this.reminderAt()) &&
+      !Number.isNaN(new Date(this.reminderAt()).getTime());
+
     let taskId = this.editingTaskId();
     if (taskId) {
       await this.store.updateTask(taskId, payload);
     } else {
-      const created = await this.store.createTask(payload);
+      const created = await this.store.createTask(
+        payload,
+        hasValidReminder ? { skipOverdueSync: true } : undefined
+      );
       taskId = created.task.id;
       for (const subTitle of this.draftSubtasks()) {
         await this.store.addChecklistItem(taskId, subTitle);
       }
     }
 
-    if (this.reminderEnabled() && this.reminderAt()) {
+    if (hasValidReminder) {
       const remindDate = new Date(this.reminderAt());
-      if (!Number.isNaN(remindDate.getTime())) {
-        const remind_at = remindDate.toISOString();
-        const existingRemId = this.editingReminderId();
-        if (existingRemId) {
-          await this.store.updateReminder(existingRemId, { title: payload.title, remind_at, repeat_rule: this.reminderRepeat(), status: 'pending', snoozed_until: null });
-        } else {
-          await this.store.createReminder({ title: payload.title, note: payload.description ? payload.description.slice(0, 140) : 'Task reminder', remind_at, repeat_rule: this.reminderRepeat(), status: 'pending', entity_type: 'task', entity_id: taskId });
-        }
+      const remind_at = remindDate.toISOString();
+      const existingRemId = this.editingReminderId();
+      if (existingRemId) {
+        await this.store.updateReminder(existingRemId, { title: payload.title, remind_at, repeat_rule: this.reminderRepeat(), status: 'pending', snoozed_until: null });
+      } else {
+        await this.store.createReminder({ title: payload.title, note: payload.description ? payload.description.slice(0, 140) : 'Task reminder', remind_at, repeat_rule: this.reminderRepeat(), status: 'pending', entity_type: 'task', entity_id: taskId });
       }
     }
 

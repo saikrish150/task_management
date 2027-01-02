@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { JobApplication, JobStatus } from '../../core/models/domain.model';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
@@ -181,15 +181,17 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
   `,
   styles: [
     `
-      .job-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+      .job-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: var(--space-3); gap: var(--space-3); margin-bottom: var(--space-4); }
       @media (max-width: 760px) { .job-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .job-stats strong { display: block; font-size: 1.75rem; font-weight: 700; margin-top: 4px; letter-spacing: -0.025em; }
       .job-stat__gold { color: var(--accent-text); }
-      .job-row { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); flex-wrap: wrap; }
+      .job-row { display: flex; justify-content: space-between; align-items: flex-start; padding: var(--space-4); flex-wrap: wrap; }
       .job-row--followup { border-color: rgba(245, 214, 123, 0.36); }
       .job-row--overdue { border-color: rgba(225, 29, 46, 0.38); }
-      .job-row__main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 6px; }
-      .job-row__head, .job-row__meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .job-row__main { flex: 1; min-width: 220px; display: flex; flex-direction: column; margin: 0 var(--space-3) 6px 0; }
+      .job-row__main > * + * { margin-top: 6px; }
+      .job-row__head, .job-row__meta { display: flex; align-items: center; flex-wrap: wrap; }
+      .job-row__head > *, .job-row__meta > * { margin: 0 8px 4px 0; }
     `
   ]
 })
@@ -243,6 +245,13 @@ export class JobsComponent {
   });
 
   formatDate = formatShortDate;
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.modalOpen()) {
+      this.modalOpen.set(false);
+    }
+  }
 
   isValidHttpUrl(value: string): boolean {
     if (!value.trim()) return false;
@@ -314,22 +323,60 @@ export class JobsComponent {
     const id = this.editingId();
     if (id) {
       await this.store.updateJobApplication(id, payload);
+      await this.syncFollowUpReminder(id, payload.company, payload.role, payload.follow_up_date);
       this.toast.success('Application updated', payload.company);
     } else {
       const created = await this.store.createJobApplication(payload);
-      if (payload.follow_up_date) {
-        await this.store.createReminder({
-          title: `Follow up: ${payload.company} (${payload.role})`,
-          note: 'Job application follow-up reminder.',
-          remind_at: new Date(`${payload.follow_up_date}T09:30:00`).toISOString(),
-          repeat_rule: 'none',
-          status: 'pending',
-          entity_type: 'job_application',
-          entity_id: created.id
-        });
-      }
+      await this.syncFollowUpReminder(created.id, payload.company, payload.role, payload.follow_up_date);
       this.toast.success('Application added', payload.company);
     }
     this.modalOpen.set(false);
+  }
+
+  private async syncFollowUpReminder(
+    jobId: string,
+    company: string,
+    role: string,
+    followUpDate: string | null
+  ): Promise<void> {
+    const linked = this.store
+      .reminders()
+      .filter((r) => r.entity_type === 'job_application' && r.entity_id === jobId && r.status !== 'done');
+    const title = `Follow up: ${company} (${role})`;
+
+    if (!followUpDate) {
+      for (const rem of linked) {
+        await this.store.deleteReminder(rem.id);
+      }
+      return;
+    }
+
+    const remindAt = new Date(`${followUpDate}T09:30:00`).toISOString();
+    if (linked.length === 0) {
+      await this.store.createReminder({
+        title,
+        note: 'Job application follow-up reminder.',
+        remind_at: remindAt,
+        repeat_rule: 'none',
+        status: 'pending',
+        entity_type: 'job_application',
+        entity_id: jobId
+      });
+      return;
+    }
+
+    const primary = linked[0];
+    const currentIso = primary.status === 'snoozed' && primary.snoozed_until ? primary.snoozed_until : primary.remind_at;
+    const currentDate = toIsoDate(new Date(currentIso));
+    if (currentDate !== followUpDate) {
+      await this.store.updateReminder(primary.id, {
+        title,
+        remind_at: remindAt,
+        status: 'pending',
+        snoozed_until: null
+      });
+    } else if (primary.title !== title) {
+      await this.store.updateReminder(primary.id, { title });
+    }
   }
 }

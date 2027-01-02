@@ -51,10 +51,10 @@ public class SecondBrainNotificationPlugin extends Plugin {
         String reminderId = call.getString("reminderId", "");
         String title = call.getString("title", "Second Brain Reminder");
         String body = call.getString("body", "Scheduled reminder is due.");
-        Long triggerAtMs = call.getLong("triggerAtMs", 0L);
-        Long repeatIntervalMs = call.getLong("repeatIntervalMs", 0L);
+        long triggerAtMs = optLong(call, "triggerAtMs", 0L);
+        long repeatIntervalMs = optLong(call, "repeatIntervalMs", 0L);
 
-        if (id == null || reminderId == null || reminderId.isEmpty() || triggerAtMs == null || triggerAtMs <= 0L) {
+        if (id == null || reminderId == null || reminderId.isEmpty() || triggerAtMs <= 0L) {
             call.reject("Missing required notification scheduling fields.");
             return;
         }
@@ -65,7 +65,7 @@ public class SecondBrainNotificationPlugin extends Plugin {
             title,
             body,
             triggerAtMs,
-            repeatIntervalMs != null ? repeatIntervalMs : 0L
+            repeatIntervalMs
         );
         call.resolve();
     }
@@ -80,20 +80,41 @@ public class SecondBrainNotificationPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void clearAllAlarms(PluginCall call) {
+        ReminderNotificationHelper.clearAllAlarms(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
     public void showNow(PluginCall call) {
         Integer id = call.getInt("id", 1001);
         String reminderId = call.getString("reminderId", "test-reminder");
         String title = call.getString("title", "Second Brain Reminder");
         String body = call.getString("body", "Tap +1h, +2h, +1d, or Done.");
-        Long repeatIntervalMs = call.getLong("repeatIntervalMs", 0L);
+        long repeatIntervalMs = optLong(call, "repeatIntervalMs", 0L);
         ReminderNotificationHelper.showNotification(
             getContext(),
             id != null ? id : 1001,
             reminderId,
             title,
             body,
-            repeatIntervalMs != null ? repeatIntervalMs : 0L
+            repeatIntervalMs
         );
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void peekPendingActions(PluginCall call) {
+        JSONArray queue = ReminderNotificationHelper.peekPendingActions(getContext());
+        JSObject result = new JSObject();
+        result.put("actions", toJSArray(queue));
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void clearPendingActions(PluginCall call) {
+        JSArray ids = call.getArray("ids");
+        ReminderNotificationHelper.clearPendingActions(getContext(), ids);
         call.resolve();
     }
 
@@ -101,12 +122,24 @@ public class SecondBrainNotificationPlugin extends Plugin {
     public void consumePendingActions(PluginCall call) {
         JSONArray queue = ReminderNotificationHelper.consumePendingActions(getContext());
         JSObject result = new JSObject();
-        try {
-            result.put("actions", JSArray.from(queue));
-        } catch (Exception ex) {
-            result.put("actions", new JSArray());
-        }
+        result.put("actions", toJSArray(queue));
         call.resolve(result);
+    }
+
+    private static long optLong(PluginCall call, String name, long defaultValue) {
+        Object value = call.getData().opt(name);
+        if (value instanceof Number) {
+            return ((Number) value).longValue();
+        }
+        return defaultValue;
+    }
+
+    private static JSArray toJSArray(JSONArray array) {
+        try {
+            return new JSArray(array.toString());
+        } catch (Exception ex) {
+            return new JSArray();
+        }
     }
 
     public static boolean emitActionIfAlive(String reminderId, String action, long nextTriggerMs) {

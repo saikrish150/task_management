@@ -12,6 +12,10 @@ import android.os.Build;
 import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
+import java.util.UUID;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -43,7 +47,10 @@ public final class ReminderNotificationHelper {
 
     private static final String PREFS_NAME = "sb_pending_notif_actions";
     private static final String KEY_QUEUE = "queue";
+    private static final String ALARMS_PREFS_NAME = "sb_scheduled_alarms";
+    private static final String KEY_ALARMS = "alarms";
     private static final Object QUEUE_LOCK = new Object();
+    private static final Object ALARMS_LOCK = new Object();
 
     private ReminderNotificationHelper() {}
 
@@ -90,15 +97,25 @@ public final class ReminderNotificationHelper {
         }
 
         PendingIntent pi = buildPublishPendingIntent(context, notifId, reminderId, title, body, repeatIntervalMs);
+        scheduleWithExactFallback(am, triggerAtMs, pi);
+        persistScheduledAlarm(context, notifId, reminderId, title, body, triggerAtMs, repeatIntervalMs);
+    }
+
+    private static void scheduleWithExactFallback(AlarmManager am, long triggerAtMs, PendingIntent pi) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
-        } else {
+            return;
+        }
+        try {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+        } catch (SecurityException ex) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
         }
     }
 
     public static void cancelAlarm(Context context, int notifId) {
         NotificationManagerCompat.from(context).cancel(notifId);
+        removePersistedAlarm(context, notifId);
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) {
             return;
@@ -113,6 +130,139 @@ public final class ReminderNotificationHelper {
         );
         if (pi != null) {
             am.cancel(pi);
+        }
+    }
+
+    public static void clearAllAlarms(Context context) {
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        synchronized (ALARMS_LOCK) {
+            SharedPreferences prefs = context.getSharedPreferences(ALARMS_PREFS_NAME, Context.MODE_PRIVATE);
+            try {
+                JSONObject map = new JSONObject(prefs.getString(KEY_ALARMS, "{}"));
+                Iterator<String> keys = map.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    JSONObject entry = map.optJSONObject(key);
+                    int notifId = entry != null ? entry.optInt("id", 0) : 0;
+                    if (am != null) {
+                        Intent intent = new Intent(context, ReminderPublisher.class);
+                        intent.setAction(ACTION_PUBLISH);
+                        PendingIntent pi = PendingIntent.getBroadcast(context, notifId, intent, pendingIntentFlags());
+                        if (pi != null) {
+                            am.cancel(pi);
+                        }
+                    }
+                }
+            } catch (JSONException ignored) {}
+            prefs.edit().remove(KEY_ALARMS).commit();
+        }
+        synchronized (QUEUE_LOCK) {
+            SharedPreferences qPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            qPrefs.edit().remove(KEY_QUEUE).commit();
+        }
+        NotificationManagerCompat.from(context).cancelAll();
+    }
+
+    public static void removePersistedAlarm(Context context, int notifId) {
+        synchronized (ALARMS_LOCK) {
+            SharedPreferences prefs = context.getSharedPreferences(ALARMS_PREFS_NAME, Context.MODE_PRIVATE);
+            try {
+                JSONObject map = new JSONObject(prefs.getString(KEY_ALARMS, "{}"));
+                String key = String.valueOf(notifId);
+                if (map.has(key)) {
+                    map.remove(key);
+                    prefs.edit().putString(KEY_ALARMS, map.toString()).commit();
+                }
+            } catch (JSONException ignored) {
+                prefs.edit().remove(KEY_ALARMS).commit();
+            }
+        }
+    }
+
+    public static void reschedulePersistedAlarms(Context context) {
+        ensureChannel(context);
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        synchronized (ALARMS_LOCK) {
+            SharedPreferences prefs = context.getSharedPreferences(ALARMS_PREFS_NAME, Context.MODE_PRIVATE);
+            JSONObject map;
+            try {
+                map = new JSONObject(prefs.getString(KEY_ALARMS, "{}"));
+            } catch (JSONException ex) {
+                prefs.edit().remove(KEY_ALARMS).commit();
+                return;
+            }
+            JSONObject updated = new JSONObject();
+            Iterator<String> keys = map.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                JSONObject entry = map.optJSONObject(key);
+                if (entry == null) {
+                    continue;
+                }
+                int notifId = entry.optInt("id", 0);
+                String reminderId = entry.optString("reminderId", "");
+                String title = entry.optString("title", "Second Brain Reminder");
+                String body = entry.optString("body", "Scheduled reminder is due.");
+                long triggerAtMs = entry.optLong("triggerAtMs", 0L);
+                long repeatIntervalMs = entry.optLong("repeatIntervalMs", 0L);
+
+                if (reminderId.isEmpty() || triggerAtMs <= 0L) {
+                    continue;
+                }
+
+                long nextTriggerMs = triggerAtMs;
+                if (nextTriggerMs <= now) {
+                    if (repeatIntervalMs <= 0L) {
+                        continue;
+                    }
+                    long elapsed = now - nextTriggerMs;
+                    long steps = (elapsed / repeatIntervalMs) + 1L;
+                    nextTriggerMs = nextTriggerMs + (steps * repeatIntervalMs);
+                }
+
+                PendingIntent pi = buildPublishPendingIntent(context, notifId, reminderId, title, body, repeatIntervalMs);
+                scheduleWithExactFallback(am, nextTriggerMs, pi);
+                try {
+                    entry.put("triggerAtMs", nextTriggerMs);
+                    updated.put(key, entry);
+                } catch (JSONException ignored) {}
+            }
+            prefs.edit().putString(KEY_ALARMS, updated.toString()).commit();
+        }
+    }
+
+    private static void persistScheduledAlarm(
+        Context context,
+        int notifId,
+        String reminderId,
+        String title,
+        String body,
+        long triggerAtMs,
+        long repeatIntervalMs
+    ) {
+        synchronized (ALARMS_LOCK) {
+            SharedPreferences prefs = context.getSharedPreferences(ALARMS_PREFS_NAME, Context.MODE_PRIVATE);
+            JSONObject map;
+            try {
+                map = new JSONObject(prefs.getString(KEY_ALARMS, "{}"));
+            } catch (JSONException ex) {
+                map = new JSONObject();
+            }
+            JSONObject entry = new JSONObject();
+            try {
+                entry.put("id", notifId);
+                entry.put("reminderId", reminderId);
+                entry.put("title", title != null ? title : "Second Brain Reminder");
+                entry.put("body", body != null ? body : "Scheduled reminder is due.");
+                entry.put("triggerAtMs", triggerAtMs);
+                entry.put("repeatIntervalMs", Math.max(0L, repeatIntervalMs));
+                map.put(String.valueOf(notifId), entry);
+            } catch (JSONException ignored) {}
+            prefs.edit().putString(KEY_ALARMS, map.toString()).commit();
         }
     }
 
@@ -202,13 +352,68 @@ public final class ReminderNotificationHelper {
             }
             JSONObject item = new JSONObject();
             try {
+                item.put("actionId", UUID.randomUUID().toString());
                 item.put("reminderId", reminderId);
                 item.put("action", action);
                 item.put("nextTriggerMs", nextTriggerMs);
                 item.put("timestampMs", System.currentTimeMillis());
                 arr.put(item);
             } catch (JSONException ignored) {}
-            prefs.edit().putString(KEY_QUEUE, arr.toString()).apply();
+            prefs.edit().putString(KEY_QUEUE, arr.toString()).commit();
+        }
+    }
+
+    public static JSONArray peekPendingActions(Context context) {
+        synchronized (QUEUE_LOCK) {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String raw = prefs.getString(KEY_QUEUE, "[]");
+            try {
+                return new JSONArray(raw);
+            } catch (JSONException ex) {
+                return new JSONArray();
+            }
+        }
+    }
+
+    public static void clearPendingActions(Context context, JSONArray ids) {
+        if (ids == null || ids.length() == 0) {
+            return;
+        }
+        Set<String> removeIds = new HashSet<>();
+        for (int i = 0; i < ids.length(); i++) {
+            String id = ids.optString(i, "");
+            if (!id.isEmpty()) {
+                removeIds.add(id);
+            }
+        }
+        if (removeIds.isEmpty()) {
+            return;
+        }
+        synchronized (QUEUE_LOCK) {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            JSONArray existing;
+            try {
+                existing = new JSONArray(prefs.getString(KEY_QUEUE, "[]"));
+            } catch (JSONException ex) {
+                prefs.edit().remove(KEY_QUEUE).commit();
+                return;
+            }
+            JSONArray kept = new JSONArray();
+            for (int i = 0; i < existing.length(); i++) {
+                JSONObject item = existing.optJSONObject(i);
+                if (item == null) {
+                    continue;
+                }
+                String actionId = item.optString("actionId", "");
+                if (actionId.isEmpty() || !removeIds.contains(actionId)) {
+                    kept.put(item);
+                }
+            }
+            if (kept.length() == 0) {
+                prefs.edit().remove(KEY_QUEUE).commit();
+            } else {
+                prefs.edit().putString(KEY_QUEUE, kept.toString()).commit();
+            }
         }
     }
 
@@ -216,7 +421,7 @@ public final class ReminderNotificationHelper {
         synchronized (QUEUE_LOCK) {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             String raw = prefs.getString(KEY_QUEUE, "[]");
-            prefs.edit().remove(KEY_QUEUE).apply();
+            prefs.edit().remove(KEY_QUEUE).commit();
             try {
                 return new JSONArray(raw);
             } catch (JSONException ex) {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Goal, GoalStatus, TaskPriority } from '../../core/models/domain.model';
@@ -306,6 +306,13 @@ export class GoalsComponent {
         this.openCreate();
       }
     });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.modalOpen() && !this.confirm.active()) {
+      this.modalOpen.set(false);
+    }
   }
 
   val(event: Event): string { return (event.target as HTMLInputElement).value; }
