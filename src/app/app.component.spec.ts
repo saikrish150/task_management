@@ -479,6 +479,15 @@ describe('Second Brain — Full Functional Test Suite', () => {
     notif.checkDueReminders();
     expect(toast.toasts().filter((t) => t.title === 'Overdue: Nag me').length).toBe(1);
     notif.stopPolling();
+
+    // Confirm linked task reminder fired < 3h ago suppresses immediate duplicate Overdue alert
+    const { task: linkedTask } = await store.createTask({ sub_goal_id: null, project_id: null, area_id: null, title: 'Linked due', description: '', status: 'planned', priority: 'medium', due_date: toIsoDate(), due_time: '00:00' });
+    const recentRemIso = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    await store.createReminder({ title: 'Linked due', note: 'Task reminder', remind_at: recentRemIso, repeat_rule: 'none', status: 'pending', entity_type: 'task', entity_id: linkedTask.id });
+    notif.startPolling(() => store.reminders(), () => store.tasks());
+    notif.checkDueReminders();
+    expect(toast.toasts().filter((t) => t.title === 'Overdue: Linked due').length).toBe(0);
+    notif.stopPolling();
   });
 
   it('HabitPrefsService persists visual metadata and GoalsComponent creates optional first sub-goal', async () => {

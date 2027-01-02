@@ -192,7 +192,8 @@ export class SecondBrainStore {
         return;
       }
       const currentTasks = this.tasks();
-      void this.notifications.syncAllNativeOverdueTasks(currentTasks);
+      const currentReminders = this.reminders();
+      void this.notifications.syncAllNativeOverdueTasks(currentTasks, currentReminders);
     });
   }
 
@@ -266,7 +267,7 @@ export class SecondBrainStore {
       await this.notifications.drainPendingNativeActions();
       this.notifications.startPolling(() => this.reminders(), () => this.tasks());
       void this.notifications.syncAllNativeReminders(this.reminders());
-      void this.notifications.syncAllNativeOverdueTasks(this.tasks());
+      void this.notifications.syncAllNativeOverdueTasks(this.tasks(), this.reminders());
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : 'Failed to load workspace data.');
     } finally {

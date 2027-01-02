@@ -197,6 +197,7 @@ export class NotificationService {
     if (!this.getTasksFn) {
       return;
     }
+    const reminders = this.getRemindersFn ? this.getRemindersFn() : [];
     const map = this.readNagMap(OVERDUE_WEB_KEY);
     const activeIds = new Set<string>();
     let changed = false;
@@ -207,7 +208,18 @@ export class NotificationService {
       }
       activeIds.add(t.id);
       const dueKey = `${t.due_date ?? ''}|${t.due_time ?? ''}`;
+      const linkedRemMs = this.latestLinkedReminderMs(t.id, reminders);
       const prev = map[t.id];
+
+      // Avoid double-firing right after a linked task reminder already notified within the last 3h.
+      if (linkedRemMs !== null && linkedRemMs <= now && now - linkedRemMs < OVERDUE_REPEAT_MS) {
+        if (!prev || prev.dueKey !== dueKey || prev.lastFiredMs < linkedRemMs) {
+          map[t.id] = { lastFiredMs: linkedRemMs, dueKey };
+          changed = true;
+        }
+        continue;
+      }
+
       const shouldFire = !prev || prev.dueKey !== dueKey || now - prev.lastFiredMs >= OVERDUE_REPEAT_MS;
       if (shouldFire) {
         map[t.id] = { lastFiredMs: now, dueKey };
@@ -230,7 +242,7 @@ export class NotificationService {
     }
   }
 
-  async syncAllNativeOverdueTasks(tasks: Task[]): Promise<void> {
+  async syncAllNativeOverdueTasks(tasks: Task[], reminders: Reminder[] = []): Promise<void> {
     if (!this.isNative) {
       return;
     }
@@ -254,7 +266,8 @@ export class NotificationService {
         continue;
       }
       keepIds.add(t.id);
-      const dueKey = `${t.due_date}|${t.due_time ?? ''}`;
+      const linkedRemMs = this.latestLinkedReminderMs(t.id, reminders);
+      const dueKey = `${t.due_date}|${t.due_time ?? ''}|${linkedRemMs ?? ''}`;
       const notifId = hashToNotificationId(`overdue:${t.id}`);
       const overdue = isOverdueDate(t.due_date, t.status, t.due_time);
       const prev = map[t.id];
@@ -265,7 +278,13 @@ export class NotificationService {
 
       let triggerAtMs: number;
       if (overdue) {
-        triggerAtMs = now + 3_000;
+        if (linkedRemMs !== null && linkedRemMs <= now && now - linkedRemMs < OVERDUE_REPEAT_MS) {
+          triggerAtMs = linkedRemMs + OVERDUE_REPEAT_MS;
+        } else if (linkedRemMs !== null && linkedRemMs > now) {
+          triggerAtMs = linkedRemMs + OVERDUE_REPEAT_MS;
+        } else {
+          triggerAtMs = now + 3_000;
+        }
       } else {
         const isoDate = t.due_date.slice(0, 10);
         const dueDateTime = t.due_time
@@ -274,7 +293,11 @@ export class NotificationService {
         if (Number.isNaN(dueDateTime.getTime())) {
           continue;
         }
-        triggerAtMs = dueDateTime.getTime() + 60_000;
+        // If a linked reminder already fires for this task, start the 3h overdue nag 3h after it instead of 1 min later.
+        triggerAtMs =
+          linkedRemMs !== null
+            ? Math.max(dueDateTime.getTime(), linkedRemMs) + OVERDUE_REPEAT_MS
+            : dueDateTime.getTime() + 60_000;
       }
 
       const when = `${formatShortDate(t.due_date)}${t.due_time ? ' · ' + t.due_time.slice(0, 5) : ''}`;
@@ -421,6 +444,21 @@ export class NotificationService {
         // Some browsers require service worker notifications in background tabs
       }
     }
+  }
+
+  private latestLinkedReminderMs(taskId: string, reminders: Reminder[]): number | null {
+    let latest: number | null = null;
+    for (const r of reminders) {
+      if (r.status === 'done' || r.entity_type !== 'task' || r.entity_id !== taskId) {
+        continue;
+      }
+      const iso = r.status === 'snoozed' && r.snoozed_until ? r.snoozed_until : r.remind_at;
+      const ms = new Date(iso).getTime();
+      if (!Number.isNaN(ms) && (latest === null || ms > latest)) {
+        latest = ms;
+      }
+    }
+    return latest;
   }
 
   private readNagMap(key: string): Record<string, { lastFiredMs: number; dueKey: string; armedState?: string }> {
