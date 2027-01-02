@@ -244,81 +244,7 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
               }
             </section>
 
-            <!-- 3. DAILY HABITS -->
-            <section class="sb-card sb-card--padded">
-              <div class="sb-section-head">
-                <div>
-                  <h2>Daily Habits</h2>
-                  <p class="tabular-nums">{{ doneHabitsToday() }} of {{ activeHabits().length }} done today · {{ bestStreak() }}d best streak</p>
-                </div>
-                <div class="sb-row-actions">
-                  <button type="button" class="sb-btn sb-btn--secondary sb-btn--sm" (click)="layout.openCapture('habit')">
-                    <app-icon name="plus" [size]="14" />
-                    <span>Add Habit</span>
-                  </button>
-                  <a routerLink="/habits" class="sb-section-link">All <app-icon name="arrow-right" [size]="14" /></a>
-                </div>
-              </div>
-
-              <div class="sb-progress" style="margin-bottom: 14px">
-                <div class="sb-progress__fill" [style.width.%]="store.todayHabitCompletionPct()"></div>
-              </div>
-
-              @if (activeHabits().length === 0) {
-                <p class="sb-muted">No habits yet. Build momentum with a daily habit check-in.</p>
-                <button type="button" class="sb-dash-add-btn" (click)="layout.openCapture('habit')">
-                  <app-icon name="plus" [size]="14" />
-                  <span>Add your first habit</span>
-                </button>
-              } @else {
-                <div>
-                  @for (h of activeHabits().slice(0, 6); track h.id) {
-                    @let done = isHabitDone(h.id, todayIso);
-                    @let pref = habitPrefs.get(h.id);
-                    <div class="habits-hero__row">
-                      <span class="m-icon-tile" style="width: 34px; height: 34px; border-radius: 10px" [style.color]="pref.color">
-                        <app-icon [name]="pref.icon" [size]="16" />
-                      </span>
-                      <div class="habits-hero__main">
-                        <strong [class.sb-done-text]="done">{{ h.title }}</strong>
-                        <span class="habits-hero__meta tabular-nums">
-                          <app-icon name="flame" [size]="12" class="sb-streak-flame" />
-                          {{ store.getHabitStreak(h.id) }}d streak · {{ store.getHabitCompletionRate(h.id, 7) }}% (7d)
-                        </span>
-                      </div>
-                      <div class="mini-7" style="margin-right: 10px" aria-label="Last 7 days">
-                        @for (d of last7; track d) {
-                          <span
-                            class="mini-7__dot"
-                            [class.mini-7__dot--done]="isHabitDone(h.id, d)"
-                            [class.mini-7__dot--today]="d === todayIso"
-                          ></span>
-                        }
-                      </div>
-                      <button
-                        type="button"
-                        class="sb-checkin-btn"
-                        [class.sb-checkin-btn--done]="done"
-                        (click)="store.toggleHabitLog(h.id, todayIso)"
-                      >
-                        @if (done) {
-                          <app-icon name="check" [size]="12" [strokeWidth]="2.8" />
-                          <span>Done</span>
-                        } @else {
-                          <span>Check in</span>
-                        }
-                      </button>
-                    </div>
-                  }
-                </div>
-                <button type="button" class="sb-dash-add-btn" (click)="layout.openCapture('habit')">
-                  <app-icon name="plus" [size]="14" />
-                  <span>Add habit</span>
-                </button>
-              }
-            </section>
-
-            <!-- 4. WEEKLY PROGRESS BAR CHART -->
+            <!-- 3. WEEKLY PROGRESS BAR CHART -->
             <section class="sb-card sb-card--padded">
               <div class="sb-section-head">
                 <div>
@@ -346,7 +272,7 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
             </section>
           </div>
 
-          <!-- RIGHT INSIGHTS RAIL (Image 9): Progress Donut → Reminders Timeline → Recent Notes -->
+          <!-- RIGHT INSIGHTS RAIL: Completion → Reminders → Habits → Recent Notes -->
           <aside class="sb-dash-col">
             <!-- Overall Progress Donut -->
             <section class="sb-card sb-card--padded">
@@ -420,6 +346,53 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
               </button>
             </section>
 
+            <!-- Habits Right-Rail Card (matched to reference snippet) -->
+            <section class="sb-card sb-card--padded">
+              <div class="sb-section-head" style="margin-bottom: 10px">
+                <div>
+                  <h2>Habits</h2>
+                  <p>This week</p>
+                </div>
+                <a routerLink="/habits" class="sb-section-link">All <app-icon name="arrow-right" [size]="13" /></a>
+              </div>
+
+              @if (activeHabits().length === 0) {
+                <p class="sb-muted">No habits yet. Start building streaks.</p>
+              } @else {
+                <div class="sb-habit-rail">
+                  @for (h of activeHabits().slice(0, 5); track h.id) {
+                    @let pref = habitPrefs.get(h.id);
+                    <div class="sb-habit-rail__row">
+                      <span class="sb-habit-rail__icon" [style.color]="pref.color">
+                        <app-icon [name]="pref.icon" [size]="17" />
+                      </span>
+                      <div class="sb-habit-rail__mid">
+                        <span class="sb-habit-rail__title">{{ h.title }}</span>
+                        <div class="sb-habit-rail__days">
+                          @for (d of weekDates; track d) {
+                            <button
+                              type="button"
+                              class="sb-habit-rail__dot"
+                              [class.sb-habit-rail__dot--done]="isHabitDone(h.id, d)"
+                              [class.sb-habit-rail__dot--today]="d === todayIso"
+                              [attr.aria-label]="'Toggle ' + h.title + ' on ' + d"
+                              (click)="store.toggleHabitLog(h.id, d)"
+                            >
+                              {{ dayLetter(d) }}
+                            </button>
+                          }
+                        </div>
+                      </div>
+                      <div class="sb-habit-rail__streak">
+                        <strong class="tabular-nums">{{ store.getHabitStreak(h.id) }}</strong>
+                        <small>day streak</small>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+
             <!-- Recent Notes Card -->
             <section class="sb-card sb-card--padded">
               <div class="sb-section-head">
@@ -475,6 +448,7 @@ export class DashboardComponent {
 
   readonly todayIso = toIsoDate();
   readonly last7 = getLastNDates(7);
+  readonly weekDates = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(getStartOfWeek(), i));
   readonly formatDT = formatDateTime;
   readonly formatShort = formatShortDate;
   readonly isOverdue = isOverdueDate;
@@ -586,6 +560,10 @@ export class DashboardComponent {
 
   isHabitDone(habitId: string, date: string): boolean {
     return this.store.habitLogs().some((l) => l.habit_id === habitId && l.log_date === date && l.completed);
+  }
+
+  dayLetter(iso: string): string {
+    return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(new Date(`${iso}T00:00:00`)).slice(0, 1);
   }
 
   checklistCount(taskId: string): number {

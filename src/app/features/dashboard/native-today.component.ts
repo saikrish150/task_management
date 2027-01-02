@@ -185,59 +185,53 @@ type HomeTaskTab = 'today' | 'upcoming' | 'overdue';
           }
         </section>
 
-        <!-- 3. DAILY HABITS -->
+        <!-- 3. HABITS (compact row design matched to reference snippet) -->
         <section>
           <div class="m-sec-head">
-            <h2>Daily Habits</h2>
-            <button type="button" class="m-sec-link" (click)="layout.openCapture('habit')">+ Habit</button>
+            <div>
+              <h2>Habits</h2>
+              <small class="sb-muted" style="font-size:0.72rem">This week</small>
+            </div>
+            <a routerLink="/habits" class="m-sec-link">All <app-icon name="chevron-right" [size]="14" /></a>
           </div>
-          <div class="m-card habits-hero">
+          <div class="m-card">
             @if (activeHabits().length === 0) {
               <div style="display:flex;align-items:center;justify-content:space-between;">
                 <span class="sb-muted">No habits yet. Build a daily streak!</span>
                 <button type="button" class="m-pill-btn" (click)="layout.openCapture('habit')">Add Habit</button>
               </div>
             } @else {
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:0.74rem;color:var(--text-muted);">
-                <span class="tabular-nums">{{ doneHabitsToday() }} of {{ activeHabits().length }} done today</span>
-                <span class="tabular-nums" style="color:var(--accent-text);display:inline-flex;align-items:center;">
-                  <app-icon name="flame" [size]="12" class="sb-streak-flame" style="margin-right:3px" />{{ bestStreak() }}d best
-                </span>
-              </div>
-              <div class="sb-progress" style="margin-bottom: 10px">
-                <div class="sb-progress__fill" [style.width.%]="store.todayHabitCompletionPct()"></div>
-              </div>
-              @for (h of activeHabits().slice(0, 5); track h.id) {
-                @let done = isHabitDone(h.id, todayIso);
-                @let pref = habitPrefs.get(h.id);
-                <div class="habits-hero__row">
-                  <button
-                    type="button"
-                    class="sb-check"
-                    [class.sb-check--done]="done"
-                    [attr.aria-label]="'Toggle ' + h.title + ' today'"
-                    (click)="store.toggleHabitLog(h.id, todayIso)"
-                  >
-                    @if (done) { <app-icon name="check" [size]="11" [strokeWidth]="2.8" /> }
-                  </button>
-                  <div class="habits-hero__main">
-                    <strong [class.sb-done-text]="done">{{ h.title }}</strong>
-                    <span class="habits-hero__meta tabular-nums">
-                      <app-icon [name]="pref.icon" [size]="11" [style.color]="pref.color" />
-                      {{ store.getHabitStreak(h.id) }}d streak
+              <div class="sb-habit-rail">
+                @for (h of activeHabits().slice(0, 5); track h.id) {
+                  @let pref = habitPrefs.get(h.id);
+                  <div class="sb-habit-rail__row">
+                    <span class="sb-habit-rail__icon" [style.color]="pref.color">
+                      <app-icon [name]="pref.icon" [size]="17" />
                     </span>
+                    <div class="sb-habit-rail__mid">
+                      <span class="sb-habit-rail__title">{{ h.title }}</span>
+                      <div class="sb-habit-rail__days">
+                        @for (d of weekDates; track d) {
+                          <button
+                            type="button"
+                            class="sb-habit-rail__dot"
+                            [class.sb-habit-rail__dot--done]="isHabitDone(h.id, d)"
+                            [class.sb-habit-rail__dot--today]="d === todayIso"
+                            [attr.aria-label]="'Toggle ' + h.title + ' on ' + d"
+                            (click)="store.toggleHabitLog(h.id, d)"
+                          >
+                            {{ dayLetter(d) }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+                    <div class="sb-habit-rail__streak">
+                      <strong class="tabular-nums">{{ store.getHabitStreak(h.id) }}</strong>
+                      <small>day streak</small>
+                    </div>
                   </div>
-                  <div class="mini-7">
-                    @for (d of last7; track d) {
-                      <span
-                        class="mini-7__dot"
-                        [class.mini-7__dot--done]="isHabitDone(h.id, d)"
-                        [class.mini-7__dot--today]="d === todayIso"
-                      ></span>
-                    }
-                  </div>
-                </div>
-              }
+                }
+              </div>
             }
           </div>
         </section>
@@ -340,6 +334,7 @@ export class NativeTodayComponent {
 
   readonly todayIso = toIsoDate();
   readonly last7 = getLastNDates(7);
+  readonly weekDates = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(getStartOfWeek(), i));
   readonly formatDT = formatDateTime;
   readonly formatShort = formatShortDate;
   readonly isOverdue = isOverdueDate;
@@ -432,6 +427,10 @@ export class NativeTodayComponent {
 
   isHabitDone(habitId: string, date: string): boolean {
     return this.store.habitLogs().some((l) => l.habit_id === habitId && l.log_date === date && l.completed);
+  }
+
+  dayLetter(iso: string): string {
+    return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(new Date(`${iso}T00:00:00`)).slice(0, 1);
   }
 
   hasTaskReminder(taskId: string): boolean {

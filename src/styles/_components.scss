@@ -2014,3 +2014,95 @@
 .sidebar__review-top app-icon { color: var(--accent-text); margin-right: 6px; }
 .sidebar__review-arrow { margin-left: auto !important; margin-right: 0 !important; color: var(--text-muted) !important; }
 .sidebar__review-card small { font-size: .67rem; color: var(--text-muted); margin-top: 2px; }
+
+// Right-rail compact Habits list (matched to reference snippet)
+.sb-habit-rail {
+  display: flex;
+  flex-direction: column;
+}
+.sb-habit-rail__row {
+  display: flex;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-hairline);
+}
+.sb-habit-rail__row:first-child { padding-top: 2px; }
+.sb-habit-rail__row:last-child { border-bottom: none; padding-bottom: 2px; }
+.sb-habit-rail__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 11px;
+}
+.sb-habit-rail__mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sb-habit-rail__title {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 5px;
+}
+.sb-habit-rail__days {
+  display: flex;
+  align-items: center;
+}
+.sb-habit-rail__dot {
+  width: 19px;
+  height: 19px;
+  margin-right: 4px;
+  border-radius: 50%;
+  border: 1px solid var(--border-default);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.56rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+.sb-habit-rail__dot:last-child { margin-right: 0; }
+.sb-habit-rail__dot--today {
+  border-color: var(--gold-bright);
+  color: var(--accent-text);
+}
+.sb-habit-rail__dot--done {
+  background: var(--gold-champagne);
+  border-color: var(--gold-champagne);
+  color: #11110f;
+}
+.sb-habit-rail__streak {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  margin-left: 8px;
+  line-height: 1.1;
+}
+.sb-habit-rail__streak strong {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+.sb-habit-rail__streak small {
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  margin-top: 2px;
+}

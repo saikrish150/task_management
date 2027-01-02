@@ -294,8 +294,9 @@ describe('Second Brain — Full Functional Test Suite', () => {
     dashNative.detectChanges();
     const nativeText = dashNative.nativeElement.textContent as string;
     expect(nativeText).toContain('Tasks');
-    expect(nativeText).toContain('Daily Habits');
-    expect(nativeText.indexOf('Tasks')).toBeLessThan(nativeText.indexOf('Daily Habits'));
+    expect(nativeText).toContain('Habits');
+    expect(nativeText.indexOf('Tasks')).toBeLessThan(nativeText.indexOf('Habits'));
+    expect(nativeText).toContain('This week');
     expect(nativeText).toContain('Goals');
     expect(nativeText).toContain('Overdue');
     expect(nativeText).toContain('Weekly Progress');
@@ -313,7 +314,8 @@ describe('Second Brain — Full Functional Test Suite', () => {
     layout.isNativeApp.set(false);
     const dashWeb = TestBed.createComponent(DashboardComponent);
     dashWeb.detectChanges();
-    expect(dashWeb.nativeElement.textContent).toContain('Daily Habits');
+    expect(dashWeb.nativeElement.textContent).toContain('Habits');
+    expect(dashWeb.nativeElement.textContent).toContain('This week');
     expect(dashWeb.nativeElement.textContent).toContain('Goals');
     expect(dashWeb.nativeElement.textContent).toContain('Completion');
     expect(dashWeb.nativeElement.textContent).toContain('Weekly Progress');
