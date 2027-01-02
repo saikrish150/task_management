@@ -1000,10 +1000,17 @@
   min-height: 0;
 }
 .sb-modal__scroll-body {
+  display: block;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-4) var(--space-5);
+
+  &.sb-form-grid {
+    display: grid;
+    align-content: start;
+    grid-auto-rows: max-content;
+  }
 }
 .sb-modal--scroll .sb-modal__actions {
   margin-top: 0;
@@ -1188,7 +1195,7 @@
   border-radius: 12px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
-  overflow: hidden;
+  min-height: max-content;
   transition: border-color var(--transition-fast);
 }
 .sb-toggle-card--open { border-color: var(--accent-border); }

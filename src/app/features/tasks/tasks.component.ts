@@ -423,7 +423,8 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
           </div>
 
           <form [formGroup]="form" (ngSubmit)="saveTask()" class="sb-modal__scroll-form" novalidate>
-            <div class="sb-modal__scroll-body sb-form-grid">
+            <div class="sb-modal__scroll-body">
+              <div class="sb-form-grid">
               <div class="sb-field sb-form-grid__full">
                 <label for="task-title" class="sb-label">Task Title</label>
                 <input id="task-title" type="text" formControlName="title" class="sb-input" placeholder="e.g. Review Spring Security filter chain" />
@@ -671,6 +672,7 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                     }
                   </div>
                 }
+              </div>
               </div>
             </div>
 
