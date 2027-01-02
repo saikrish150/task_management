@@ -15,7 +15,8 @@ const USER_SCOPED_STORAGE_KEYS = [
   'sb_habit_native_v1',
   'sb_rem_prefs_v1',
   'sb_goal_prefs_v1',
-  'sb_habit_prefs_v1'
+  'sb_habit_prefs_v1',
+  'sb_task_repeat_v1'
 ] as const;
 
 export interface AuthResult {

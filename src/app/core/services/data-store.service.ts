@@ -10,6 +10,7 @@ import {
   ProgressStats,
   Project,
   Reminder,
+  RepeatRule,
   SecondBrainSnapshot,
   SubGoal,
   Task,
@@ -587,6 +588,32 @@ export class SecondBrainStore {
     return rollup;
   }
 
+  getTaskRepeat(taskId: string): RepeatRule {
+    try {
+      const raw = localStorage.getItem('sb_task_repeat_v1');
+      if (!raw) return 'none';
+      const map = JSON.parse(raw) as Record<string, RepeatRule>;
+      return map[taskId] ?? 'none';
+    } catch {
+      return 'none';
+    }
+  }
+
+  setTaskRepeat(taskId: string, rule: RepeatRule): void {
+    try {
+      const raw = localStorage.getItem('sb_task_repeat_v1');
+      const map = raw ? (JSON.parse(raw) as Record<string, RepeatRule>) : {};
+      if (rule === 'none') {
+        delete map[taskId];
+      } else {
+        map[taskId] = rule;
+      }
+      localStorage.setItem('sb_task_repeat_v1', JSON.stringify(map));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
   async toggleTaskDone(id: string): Promise<RollupResult> {
     const task = this.tasks().find((t) => t.id === id);
     if (!task) {
@@ -594,6 +621,44 @@ export class SecondBrainStore {
     }
     const nextStatus = task.status === 'done' ? 'planned' : 'done';
     const rollup = await this.updateTask(id, { status: nextStatus });
+    if (nextStatus === 'done') {
+      const rep = this.getTaskRepeat(id);
+      if (rep !== 'none') {
+        const baseIso = task.due_date || toIsoDate();
+        const nextDate = new Date(`${baseIso}T00:00:00`);
+        if (rep === 'daily') nextDate.setDate(nextDate.getDate() + 1);
+        else if (rep === 'weekly') nextDate.setDate(nextDate.getDate() + 7);
+        else if (rep === 'monthly') {
+          const day = nextDate.getDate();
+          nextDate.setDate(1);
+          nextDate.setMonth(nextDate.getMonth() + 1);
+          const lastDay = new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate();
+          nextDate.setDate(Math.min(day, lastDay));
+        } else if (rep === 'yearly') {
+          const month = nextDate.getMonth();
+          const day = nextDate.getDate();
+          nextDate.setDate(1);
+          nextDate.setFullYear(nextDate.getFullYear() + 1);
+          nextDate.setMonth(month);
+          const lastDay = new Date(nextDate.getFullYear(), month + 1, 0).getDate();
+          nextDate.setDate(Math.min(day, lastDay));
+        }
+        const { task: nextTask } = await this.createTask({
+          sub_goal_id: task.sub_goal_id,
+          project_id: task.project_id,
+          area_id: task.area_id,
+          title: task.title,
+          description: task.description,
+          status: 'planned',
+          priority: task.priority,
+          due_date: toIsoDate(nextDate),
+          due_time: task.due_time
+        });
+        this.setTaskRepeat(nextTask.id, rep);
+        this.setTaskRepeat(id, 'none');
+        this.toast.info(`Next ${rep} task added`, `${task.title} · ${toIsoDate(nextDate)}`);
+      }
+    }
     if (rollup.goalCompleted && rollup.goalTitle) {
       this.toast.success('Goal Completed!', `All sub-goals under "${rollup.goalTitle}" are complete.`);
     } else if (rollup.subGoalCompleted) {
@@ -608,6 +673,7 @@ export class SecondBrainStore {
     this.tasks.update((list) => list.filter((t) => t.id !== id));
     this.checklistItems.update((list) => list.filter((c) => c.task_id !== id));
     this.notes.update((list) => list.map((n) => (n.task_id === id ? { ...n, task_id: null } : n)));
+    this.setTaskRepeat(id, 'none');
     this.releaseOverdueSyncSkip(id);
     void this.notifications.clearNativeOverdueTask(id);
     await this.deleteLinkedReminders((r) => r.entity_type === 'task' && r.entity_id === id);

@@ -505,6 +505,16 @@ const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2
                 </div>
               </div>
 
+              <!-- Standalone Task Repeat Selector (creates next task when marked Done) -->
+              <div class="sb-field sb-form-grid__full">
+                <span class="sb-label">Repeat Task</span>
+                <div class="sb-step-track" role="radiogroup" aria-label="Task repeat frequency">
+                  @for (rep of repeatOptions; track rep.value) {
+                    <button type="button" class="sb-step-pill" [class.sb-step-pill--active]="taskRepeat() === rep.value" (click)="taskRepeat.set(rep.value)">{{ rep.label }}</button>
+                  }
+                </div>
+              </div>
+
               <!-- Reminder Card always visible; disabled until Due Date & Time (or an existing linked reminder) is set -->
               <div class="sb-form-grid__full sb-toggle-card" [class.sb-toggle-card--open]="reminderEnabled()" [style.opacity]="(form.controls.due_date.value && form.controls.due_time.value) || editingReminderId() ? 1 : 0.55">
                 <button type="button" class="sb-toggle-card__head" [disabled]="!(form.controls.due_date.value && form.controls.due_time.value) && !editingReminderId()" (click)="toggleReminderSection()">
@@ -956,6 +966,7 @@ export class TasksComponent {
   readonly editingReminderId = signal<string | null>(null);
   readonly reminderAt = signal('');
   readonly reminderRepeat = signal<RepeatRule>('none');
+  readonly taskRepeat = signal<RepeatRule>('none');
   readonly reminderHint = computed(() => {
     if (!this.reminderEnabled()) {
       return this.form.controls.due_date.value
@@ -1411,6 +1422,7 @@ export class TasksComponent {
     this.editingReminderId.set(null);
     this.reminderAt.set('');
     this.reminderRepeat.set('none');
+    this.taskRepeat.set('none');
     this.noteEnabled.set(false);
     this.noteMode.set('new');
     this.newNoteTitle.set('');
@@ -1451,6 +1463,7 @@ export class TasksComponent {
         : ''
     );
     this.reminderRepeat.set(existingRem?.repeat_rule ?? 'none');
+    this.taskRepeat.set(this.store.getTaskRepeat(task.id));
     const linkedNotes = this.notesForTask(task.id);
     this.noteEnabled.set(linkedNotes.length > 0);
     this.noteMode.set('new');
@@ -1536,6 +1549,7 @@ export class TasksComponent {
         await this.store.addChecklistItem(taskId, subTitle);
       }
     }
+    this.store.setTaskRepeat(taskId, this.taskRepeat());
 
     if (hasValidReminder) {
       const remindDate = new Date(this.reminderAt());
